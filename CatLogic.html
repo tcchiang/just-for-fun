@@ -1,0 +1,5402 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#fff8ef" />
+  <title>Cat Logic v0.2.0</title>
+  <style>
+:root {
+  --bg: #fff8ef;
+  --panel: rgba(255,255,255,.86);
+  --ink: #2f2a27;
+  --muted: #786f69;
+  --line: rgba(55,45,39,.2);
+  --strong-line: rgba(55,45,39,.55);
+  --accent: #ef8d67;
+  --accent-strong: #de7049;
+  --danger: #d94b4b;
+  --shadow: 0 14px 40px rgba(85,60,45,.12);
+  --r0: #f6d7d2;
+  --r1: #f3e3a6;
+  --r2: #cfe8ce;
+  --r3: #cde1f3;
+  --r4: #ddd3f4;
+  --r5: #f0d4e8;
+  --r6: #d7ebe5;
+  --r7: #f2d9bd;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: ui-rounded, "SF Pro Rounded", "Noto Sans TC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 20% 0%, rgba(255,255,255,.95), transparent 38%),
+    linear-gradient(180deg, #fff9f1, #fef3e7);
+}
+button { font: inherit; color: inherit; }
+button:focus-visible, .cell:focus-visible { outline: 3px solid rgba(222,112,73,.45); outline-offset: 2px; }
+.app-shell {
+  width: min(100%, 560px);
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: calc(18px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+}
+.topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 12px; }
+.top-actions { display: flex; align-items: center; gap: 8px; }
+.level-btn {
+  min-height: 42px; padding: 0 13px; border-radius: 14px; border: 1px solid var(--line);
+  background: rgba(255,255,255,.75); font-weight: 850; cursor: pointer;
+}
+.eyebrow { font-size: .72rem; letter-spacing: .17em; color: var(--muted); font-weight: 800; }
+h1 { font-size: clamp(1.85rem, 6vw, 2.55rem); line-height: 1; margin: 5px 0 0; letter-spacing: -.03em; }
+.icon-btn {
+  width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,.75);
+  font-size: 1.1rem; font-weight: 900; cursor: pointer;
+}
+.status-card {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 8px;
+  background: var(--panel); border: 1px solid rgba(255,255,255,.9); border-radius: 18px;
+  box-shadow: var(--shadow); padding: 11px 14px; margin-bottom: 16px;
+}
+.status-card > div { text-align: center; }
+.label { display: block; color: var(--muted); font-size: .72rem; margin-bottom: 1px; }
+.status-card strong { font-variant-numeric: tabular-nums; font-size: .95rem; }
+.board-wrap { padding: 8px; background: rgba(255,255,255,.58); border-radius: 24px; box-shadow: var(--shadow); }
+.board {
+  width: 100%; aspect-ratio: 1; display: grid; overflow: hidden;
+  border: 2px solid var(--strong-line); border-radius: 17px; background: white; touch-action: none;
+}
+.cell {
+  position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; width: 100%; height: 100%; padding: 0;
+  border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+  font-size: clamp(1.2rem, 7.4vw, 2.3rem); transition: transform .09s ease, filter .15s ease, box-shadow .15s ease;
+}
+.cell.edge-right { border-right: 0; }
+.cell.edge-bottom { border-bottom: 0; }
+.board[data-size="8"] .cell { font-size: clamp(1rem, 5.8vw, 1.8rem); }
+.board[data-size="8"] .cell .mark-x { font-size: .68em; }
+.cell:active { transform: scale(.94); }
+.region-0 { background: var(--r0); }
+.region-1 { background: var(--r1); }
+.region-2 { background: var(--r2); }
+.region-3 { background: var(--r3); }
+.region-4 { background: var(--r4); }
+.region-5 { background: var(--r5); }
+.region-6 { background: var(--r6); }
+.region-7 { background: var(--r7); }
+.cell.region-right { border-right: 3px solid var(--strong-line); }
+.cell.region-bottom { border-bottom: 3px solid var(--strong-line); }
+.cell .mark-x { display: block; font-size: .74em; line-height: 1; font-weight: 800; opacity: .58; transform: translateY(-2%); }
+.cell .cat { filter: drop-shadow(0 2px 1px rgba(0,0,0,.1)); animation: pop .16s ease-out; }
+.cell.conflict { box-shadow: inset 0 0 0 4px rgba(217,75,75,.72); z-index: 2; }
+.cell.conflict .cat { filter: saturate(.45) drop-shadow(0 0 2px rgba(217,75,75,.7)); }
+.cell.completed-line::after {
+  content: ""; position: absolute; inset: 5px; border-radius: 10px; border: 2px solid rgba(255,255,255,.55); pointer-events: none;
+}
+@keyframes pop { from { transform: scale(.5) rotate(-8deg); } 70% { transform: scale(1.13) rotate(2deg); } to { transform: scale(1); } }
+.message { min-height: 42px; margin: 13px 4px 8px; text-align: center; color: var(--muted); font-size: .88rem; line-height: 1.5; }
+.message.error { color: var(--danger); font-weight: 700; }
+.tool-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 10px; }
+.tool-btn {
+  display: flex; justify-content: center; align-items: center; gap: 8px; border-radius: 15px; padding: 10px 14px;
+  border: 1px solid var(--line); background: rgba(255,255,255,.7); cursor: pointer; font-weight: 800;
+}
+.tool-btn.active {
+  background: #d9d9d9;
+  border-color: #b8b8b8;
+  color: #555;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.14);
+  transform: translateY(1px);
+}
+.tool-icon { font-size: 1.35rem; line-height: 1; }
+.action-row { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 9px; }
+.primary-btn, .secondary-btn {
+  border-radius: 14px; min-height: 46px; padding: 10px 12px; cursor: pointer; font-weight: 850; border: 0;
+}
+.secondary-btn { background: rgba(255,255,255,.72); border: 1px solid var(--line); }
+.primary-btn { color: white; background: linear-gradient(180deg, var(--accent), var(--accent-strong)); box-shadow: 0 8px 20px rgba(222,112,73,.22); }
+button:disabled { opacity: .45; cursor: default; }
+.progress-row { margin: 16px 4px 0; color: var(--muted); font-size: .78rem; display: grid; gap: 7px; }
+.progress-track { height: 7px; background: rgba(47,42,39,.08); border-radius: 100px; overflow: hidden; }
+.progress-bar { width: 0; height: 100%; background: var(--accent); border-radius: inherit; transition: width .25s ease; }
+.modal { border: 0; padding: 0; border-radius: 22px; width: min(90vw, 430px); color: var(--ink); box-shadow: 0 28px 80px rgba(0,0,0,.25); }
+.modal::backdrop { background: rgba(42,34,29,.32); backdrop-filter: blur(3px); }
+.modal-body { position: relative; padding: 28px; line-height: 1.65; background: #fffaf4; }
+.modal-body h2 { margin-top: 0; }
+.modal-body ul { padding-left: 1.25em; }
+.modal-close { position: absolute; right: 12px; top: 10px; border: 0; background: transparent; font-size: 1.6rem; cursor: pointer; }
+.center { text-align: center; }
+.win-cat { font-size: 4.8rem; line-height: 1; margin: 6px 0 12px; animation: winBounce .75s cubic-bezier(.2,.85,.35,1.25) both; }
+.win-modal .modal-body { overflow: hidden; }
+.win-modal h2 { font-size: 1.65rem; margin-bottom: 8px; }
+.win-modal p { margin: 0 0 18px; }
+.win-actions { display: grid; gap: 9px; margin-top: 14px; }
+.win-actions .secondary-btn { width: 100%; }
+.win-subactions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.win-sparkles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.win-sparkles span { position: absolute; font-size: 1.35rem; opacity: 0; animation: sparkle 1.4s ease-out both; }
+.win-sparkles span:nth-child(1){left:10%;top:15%;animation-delay:.04s}.win-sparkles span:nth-child(2){right:11%;top:12%;animation-delay:.13s}.win-sparkles span:nth-child(3){left:18%;top:45%;animation-delay:.20s}.win-sparkles span:nth-child(4){right:16%;top:43%;animation-delay:.28s}.win-sparkles span:nth-child(5){left:42%;top:7%;animation-delay:.34s}
+@keyframes winBounce { 0%{transform:scale(.55) rotate(-8deg);opacity:0} 60%{transform:scale(1.14) rotate(4deg);opacity:1} 100%{transform:scale(1) rotate(0)} }
+@keyframes sparkle { 0%{transform:translateY(8px) scale(.4) rotate(0);opacity:0} 35%{opacity:1} 100%{transform:translateY(-24px) scale(1.15) rotate(35deg);opacity:0} }
+.wide { width: 100%; margin-top: 0; }
+.level-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; margin-top: 16px; }
+.level-section { grid-column: 1 / -1; margin: 8px 0 -1px; padding-top: 8px; border-top: 1px solid var(--line); font-size: .78rem; font-weight: 900; color: var(--muted); letter-spacing: .03em; }
+.level-section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.level-choice {
+  aspect-ratio: 1; min-width: 0; border-radius: 14px; border: 1px solid var(--line);
+  background: rgba(255,255,255,.78); cursor: pointer; font-weight: 900; position: relative;
+  display: grid; place-items: center; font-size: 1rem;
+}
+.level-choice.completed { background: #e5f2df; border-color: #b6d1aa; }
+.level-choice.current { box-shadow: inset 0 0 0 3px rgba(222,112,73,.55); }
+.level-choice.locked { background: #eee9e4; color: #9a918b; }
+.level-choice .level-status { position: absolute; right: 5px; top: 3px; font-size: .68rem; }
+.level-choice .level-diff { position: absolute; left: 4px; right: 4px; bottom: 4px; font-size: .52rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.level-legend { color: var(--muted); font-size: .82rem; margin: 0; }
+.save-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.save-section:first-of-type { margin-top: 10px; padding-top: 0; border-top: 0; }
+.save-section h3 { margin: 0 0 6px; font-size: 1rem; }
+.save-help { margin: 0 0 10px; color: var(--muted); font-size: .82rem; line-height: 1.5; }
+.save-code {
+  width: 100%; min-height: 92px; resize: vertical; border-radius: 13px; border: 1px solid var(--line);
+  background: rgba(255,255,255,.82); padding: 10px 11px; font: 700 .76rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--ink); overflow-wrap: anywhere;
+}
+.save-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 9px; }
+.save-status { min-height: 1.4em; margin: 9px 0 0; text-align: center; font-size: .8rem; color: var(--muted); }
+.save-status.error { color: var(--danger); font-weight: 750; }
+@media (max-width: 360px) { .level-grid { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 520px) {
+  .app-shell { padding-left: 28px; padding-right: 28px; }
+  .message { font-size: .92rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">LOGIC PUZZLE</div>
+        <h1>Cat Logic <span aria-hidden="true">🐱</span></h1>
+      </div>
+      <div class="top-actions">
+        <button id="levelBtn" class="level-btn" type="button">選關</button>
+        <button id="saveBtn" class="icon-btn" type="button" aria-label="存檔管理" title="匯出 / 匯入存檔">💾</button>
+        <button id="soundBtn" class="icon-btn" type="button" aria-label="關閉音效" aria-pressed="true" title="音效：開">🔊</button>
+        <button id="infoBtn" class="icon-btn" type="button" aria-label="遊戲規則">?</button>
+      </div>
+    </header>
+
+    <section class="status-card" aria-label="遊戲狀態">
+      <div>
+        <span class="label">題目</span>
+        <strong id="puzzleLabel">#1 / 20</strong>
+      </div>
+      <div>
+        <span class="label">難度</span>
+        <strong id="difficultyLabel">—</strong>
+      </div>
+      <div>
+        <span class="label">時間</span>
+        <strong id="timer">00:00</strong>
+      </div>
+    </section>
+
+    <section class="board-wrap" aria-label="遊戲棋盤">
+      <div id="board" class="board" role="grid" aria-label="6 x 6 Cat Logic 棋盤"></div>
+    </section>
+
+    <p id="message" class="message" aria-live="polite">每列、每欄、每個色塊都要有一隻貓；可按住拖曳快速標記。</p>
+
+    <section class="tool-panel" aria-label="標記工具">
+      <button id="xTool" class="tool-btn active" type="button" data-tool="x" aria-pressed="true">
+        <span class="tool-icon">×</span><span>排除</span>
+      </button>
+      <button id="catTool" class="tool-btn" type="button" data-tool="cat" aria-pressed="false">
+        <span class="tool-icon">🐱</span><span>放貓</span>
+      </button>
+    </section>
+
+    <section class="action-row" aria-label="遊戲操作">
+      <button id="undoBtn" class="secondary-btn" type="button">↶ Undo</button>
+      <button id="resetBtn" class="secondary-btn" type="button">重設</button>
+      <button id="nextBtn" class="primary-btn" type="button">下一題 →</button>
+    </section>
+
+    <footer class="progress-row">
+      <span id="progressText">已完成 0 / 50</span>
+      <div class="progress-track" aria-hidden="true"><div id="progressBar" class="progress-bar"></div></div>
+    </footer>
+  </main>
+
+  <dialog id="infoDialog" class="modal">
+    <div class="modal-body">
+      <button class="modal-close" data-close-dialog="infoDialog" aria-label="關閉">×</button>
+      <h2>遊戲規則</h2>
+      <ul>
+        <li>每一列恰好放 1 隻貓。</li>
+        <li>每一欄恰好放 1 隻貓。</li>
+        <li>每一個彩色區域恰好放 1 隻貓。</li>
+        <li>兩隻貓不能在斜對角相鄰的格子。</li>
+      </ul>
+      <p>先選「排除」或「放貓」，再點棋盤格；也可以按住並拖曳，快速連續標記。從已是目前標記的格子開始拖曳，會變成連續擦除。放錯時不會立即阻止，但衝突的貓會以紅色標示。</p>
+      <p><strong>難度評估：</strong>系統會先模擬人類常用的「唯一候選」推理，再評估剩餘限制需要的交互推理深度與搜尋複雜度。前 20 關為 6×6，依人類推理難度逐步增加；第 21–50 關為 8×8，分成簡單、普通、困難各 10 題，且各組內再依評分由低到高排列。</p>
+      <p><strong>音效：</strong>右上角 🔊 可隨時開啟或關閉。放貓、排除、切換工具與破解成功都有不同的短音效。</p>
+      <p><strong>存檔：</strong>右上角 💾 可以匯出或匯入存檔碼，方便在預覽版、下載版或不同裝置之間轉移進度。</p>
+    </div>
+  </dialog>
+
+  <dialog id="levelDialog" class="modal">
+    <div class="modal-body">
+      <button class="modal-close" data-close-dialog="levelDialog" aria-label="關閉">×</button>
+      <h2>選擇關卡</h2>
+      <p class="level-legend">✓ 已破解的關卡可隨時重玩；下一個未破解關卡會在前一關完成後解鎖。</p>
+      <div id="levelGrid" class="level-grid" aria-label="關卡列表"></div>
+    </div>
+  </dialog>
+
+  <dialog id="saveDialog" class="modal">
+    <div class="modal-body">
+      <button class="modal-close" data-close-dialog="saveDialog" aria-label="關閉">×</button>
+      <h2>存檔管理</h2>
+      <div class="save-section">
+        <h3>匯出存檔</h3>
+        <p class="save-help">包含目前關卡、已破解關卡、最佳時間，以及各關目前的棋盤標記與計時。按「產生存檔碼」後，可複製到其他版本匯入。</p>
+        <textarea id="exportCode" class="save-code" readonly aria-label="匯出存檔碼" placeholder="按下「產生存檔碼」"></textarea>
+        <div class="save-buttons">
+          <button id="exportBtn" class="secondary-btn" type="button">產生存檔碼</button>
+          <button id="copySaveBtn" class="primary-btn" type="button">複製</button>
+        </div>
+      </div>
+      <div class="save-section">
+        <h3>匯入存檔</h3>
+        <p class="save-help">貼上 Cat Logic 存檔碼後匯入。匯入會取代這個瀏覽器目前的遊戲進度。</p>
+        <textarea id="importCode" class="save-code" aria-label="匯入存檔碼" placeholder="貼上 CL1-... 存檔碼"></textarea>
+        <button id="importBtn" class="primary-btn wide" type="button" style="margin-top:9px">匯入並套用</button>
+      </div>
+      <p id="saveStatus" class="save-status" aria-live="polite"></p>
+    </div>
+  </dialog>
+
+  <dialog id="winDialog" class="modal win-modal" aria-labelledby="winTitle">
+    <div class="modal-body center">
+      <div class="win-sparkles" aria-hidden="true"><span>✨</span><span>⭐</span><span>✨</span><span>⭐</span><span>✨</span></div>
+      <div class="win-cat" aria-hidden="true">😸</div>
+      <h2 id="winTitle">破解成功！</h2>
+      <p id="winText">你完成了這一題。</p>
+      <div class="win-actions">
+        <button id="winNextBtn" class="primary-btn wide" type="button">挑戰下一關 →</button>
+        <div class="win-subactions">
+          <button id="winReplayBtn" class="secondary-btn" type="button">↻ 重玩本關</button>
+          <button id="winLevelsBtn" class="secondary-btn" type="button">▦ 選擇關卡</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+window.CAT_LOGIC_PUZZLES = [
+  {
+    "uid": "tutorial-1",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        3,
+        3,
+        3,
+        3,
+        3,
+        2
+      ],
+      [
+        3,
+        3,
+        3,
+        3,
+        3,
+        5
+      ],
+      [
+        4,
+        5,
+        3,
+        5,
+        5,
+        5
+      ],
+      [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ]
+    ],
+    "solution": [
+      1,
+      3,
+      5,
+      2,
+      0,
+      4
+    ]
+  },
+  {
+    "uid": "tutorial-2",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        3,
+        3,
+        2,
+        1,
+        1,
+        1
+      ],
+      [
+        3,
+        3,
+        3,
+        3,
+        1,
+        1
+      ],
+      [
+        3,
+        3,
+        3,
+        5,
+        5,
+        4
+      ],
+      [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ]
+    ],
+    "solution": [
+      1,
+      4,
+      2,
+      0,
+      5,
+      3
+    ]
+  },
+  {
+    "uid": "tutorial-3",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        3,
+        3,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        1,
+        3,
+        3,
+        2
+      ],
+      [
+        1,
+        1,
+        1,
+        3,
+        3,
+        3
+      ],
+      [
+        1,
+        4,
+        5,
+        3,
+        5,
+        3
+      ],
+      [
+        1,
+        5,
+        5,
+        5,
+        5,
+        5
+      ]
+    ],
+    "solution": [
+      2,
+      0,
+      5,
+      3,
+      1,
+      4
+    ]
+  },
+  {
+    "uid": "tutorial-4",
+    "size": 6,
+    "regions": [
+      [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        2,
+        2,
+        2,
+        2
+      ],
+      [
+        2,
+        2,
+        2,
+        2,
+        3,
+        5
+      ],
+      [
+        4,
+        4,
+        4,
+        4,
+        5,
+        5
+      ],
+      [
+        4,
+        4,
+        4,
+        4,
+        5,
+        5
+      ]
+    ],
+    "solution": [
+      3,
+      0,
+      2,
+      4,
+      1,
+      5
+    ]
+  },
+  {
+    "uid": "bridge-1",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        0,
+        1,
+        1,
+        1,
+        2,
+        1
+      ],
+      [
+        3,
+        3,
+        3,
+        4,
+        4,
+        4
+      ],
+      [
+        3,
+        3,
+        3,
+        4,
+        4,
+        4
+      ],
+      [
+        3,
+        3,
+        4,
+        4,
+        4,
+        5
+      ]
+    ],
+    "solution": [
+      0,
+      2,
+      4,
+      1,
+      3,
+      5
+    ]
+  },
+  {
+    "uid": "bridge-2",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      [
+        1,
+        1,
+        1,
+        2,
+        2,
+        2
+      ],
+      [
+        4,
+        4,
+        3,
+        3,
+        2,
+        2
+      ],
+      [
+        4,
+        4,
+        3,
+        3,
+        3,
+        3
+      ],
+      [
+        5,
+        4,
+        4,
+        4,
+        5,
+        5
+      ],
+      [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ]
+    ],
+    "solution": [
+      0,
+      2,
+      5,
+      3,
+      1,
+      4
+    ]
+  },
+  {
+    "uid": "bridge-3",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      [
+        3,
+        5,
+        2,
+        1,
+        1,
+        1
+      ],
+      [
+        3,
+        5,
+        4,
+        1,
+        1,
+        1
+      ],
+      [
+        3,
+        5,
+        4,
+        4,
+        4,
+        4
+      ],
+      [
+        3,
+        5,
+        5,
+        4,
+        4,
+        4
+      ]
+    ],
+    "solution": [
+      3,
+      5,
+      2,
+      0,
+      4,
+      1
+    ]
+  },
+  {
+    "uid": "original-15",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      [
+        0,
+        1,
+        1,
+        2,
+        1,
+        2
+      ],
+      [
+        0,
+        0,
+        1,
+        2,
+        2,
+        2
+      ],
+      [
+        0,
+        0,
+        3,
+        3,
+        3,
+        2
+      ],
+      [
+        4,
+        4,
+        5,
+        3,
+        3,
+        2
+      ],
+      [
+        4,
+        4,
+        4,
+        4,
+        4,
+        2
+      ]
+    ],
+    "solution": [
+      3,
+      5,
+      1,
+      4,
+      2,
+      0
+    ]
+  },
+  {
+    "uid": "original-6",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      [
+        3,
+        3,
+        0,
+        0,
+        1,
+        1
+      ],
+      [
+        3,
+        3,
+        3,
+        0,
+        4,
+        4
+      ],
+      [
+        3,
+        5,
+        4,
+        4,
+        4,
+        4
+      ],
+      [
+        3,
+        5,
+        5,
+        4,
+        4,
+        4
+      ]
+    ],
+    "solution": [
+      5,
+      2,
+      4,
+      0,
+      3,
+      1
+    ]
+  },
+  {
+    "uid": "original-20",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        1,
+        2,
+        2,
+        3
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3
+      ],
+      [
+        4,
+        0,
+        0,
+        5,
+        2,
+        3
+      ],
+      [
+        4,
+        0,
+        5,
+        5,
+        3,
+        3
+      ],
+      [
+        4,
+        4,
+        4,
+        5,
+        5,
+        5
+      ],
+      [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ]
+    ],
+    "solution": [
+      2,
+      4,
+      1,
+      5,
+      0,
+      3
+    ]
+  },
+  {
+    "uid": "original-8",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        0,
+        1,
+        1,
+        2,
+        2,
+        3
+      ],
+      [
+        4,
+        4,
+        4,
+        2,
+        2,
+        3
+      ],
+      [
+        4,
+        4,
+        3,
+        3,
+        3,
+        3
+      ],
+      [
+        5,
+        4,
+        4,
+        4,
+        3,
+        3
+      ]
+    ],
+    "solution": [
+      2,
+      5,
+      3,
+      1,
+      4,
+      0
+    ]
+  },
+  {
+    "uid": "original-12",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        1,
+        1,
+        2,
+        2,
+        2
+      ],
+      [
+        0,
+        0,
+        3,
+        2,
+        2,
+        2
+      ],
+      [
+        0,
+        3,
+        3,
+        2,
+        2,
+        4
+      ],
+      [
+        3,
+        3,
+        4,
+        4,
+        4,
+        4
+      ],
+      [
+        3,
+        5,
+        4,
+        4,
+        5,
+        4
+      ],
+      [
+        5,
+        5,
+        5,
+        5,
+        5,
+        4
+      ]
+    ],
+    "solution": [
+      2,
+      0,
+      4,
+      1,
+      5,
+      3
+    ]
+  },
+  {
+    "uid": "original-16",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        1,
+        1,
+        2
+      ],
+      [
+        0,
+        3,
+        0,
+        1,
+        1,
+        2
+      ],
+      [
+        0,
+        3,
+        3,
+        1,
+        1,
+        1
+      ],
+      [
+        3,
+        3,
+        4,
+        4,
+        5,
+        5
+      ],
+      [
+        3,
+        4,
+        4,
+        4,
+        4,
+        5
+      ],
+      [
+        4,
+        4,
+        4,
+        5,
+        5,
+        5
+      ]
+    ],
+    "solution": [
+      1,
+      5,
+      3,
+      0,
+      2,
+      4
+    ]
+  },
+  {
+    "uid": "original-2",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        2,
+        0,
+        2
+      ],
+      [
+        0,
+        1,
+        2,
+        2,
+        2,
+        2
+      ],
+      [
+        1,
+        1,
+        3,
+        3,
+        3,
+        4
+      ],
+      [
+        1,
+        1,
+        5,
+        5,
+        3,
+        4
+      ],
+      [
+        1,
+        1,
+        5,
+        5,
+        4,
+        4
+      ]
+    ],
+    "solution": [
+      0,
+      3,
+      1,
+      4,
+      2,
+      5
+    ]
+  },
+  {
+    "uid": "original-4",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      [
+        2,
+        2,
+        2,
+        0,
+        0,
+        0
+      ],
+      [
+        3,
+        2,
+        4,
+        5,
+        5,
+        5
+      ],
+      [
+        3,
+        2,
+        4,
+        4,
+        5,
+        5
+      ],
+      [
+        3,
+        3,
+        4,
+        4,
+        4,
+        5
+      ],
+      [
+        3,
+        3,
+        3,
+        5,
+        5,
+        5
+      ]
+    ],
+    "solution": [
+      5,
+      3,
+      1,
+      4,
+      2,
+      0
+    ]
+  },
+  {
+    "uid": "original-10",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        0,
+        2,
+        2,
+        2,
+        1,
+        3
+      ],
+      [
+        0,
+        2,
+        2,
+        2,
+        1,
+        3
+      ],
+      [
+        0,
+        0,
+        2,
+        2,
+        3,
+        3
+      ],
+      [
+        4,
+        4,
+        4,
+        3,
+        3,
+        5
+      ],
+      [
+        4,
+        4,
+        3,
+        3,
+        3,
+        5
+      ]
+    ],
+    "solution": [
+      3,
+      0,
+      2,
+      4,
+      1,
+      5
+    ]
+  },
+  {
+    "uid": "original-17",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      [
+        2,
+        0,
+        3,
+        1,
+        1,
+        1
+      ],
+      [
+        2,
+        2,
+        3,
+        3,
+        3,
+        1
+      ],
+      [
+        3,
+        3,
+        3,
+        4,
+        4,
+        4
+      ],
+      [
+        5,
+        5,
+        5,
+        4,
+        4,
+        4
+      ],
+      [
+        5,
+        5,
+        5,
+        5,
+        4,
+        4
+      ]
+    ],
+    "solution": [
+      1,
+      4,
+      0,
+      2,
+      5,
+      3
+    ]
+  },
+  {
+    "uid": "original-11",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        1,
+        1,
+        2,
+        2,
+        2
+      ],
+      [
+        0,
+        1,
+        1,
+        2,
+        2,
+        2
+      ],
+      [
+        1,
+        1,
+        3,
+        3,
+        3,
+        3
+      ],
+      [
+        4,
+        4,
+        4,
+        3,
+        5,
+        5
+      ],
+      [
+        4,
+        4,
+        3,
+        3,
+        5,
+        5
+      ],
+      [
+        4,
+        4,
+        4,
+        4,
+        5,
+        5
+      ]
+    ],
+    "solution": [
+      0,
+      4,
+      1,
+      3,
+      5,
+      2
+    ]
+  },
+  {
+    "uid": "original-18",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        3,
+        3,
+        4,
+        1,
+        1
+      ],
+      [
+        3,
+        3,
+        4,
+        4,
+        1,
+        1
+      ],
+      [
+        3,
+        3,
+        4,
+        4,
+        4,
+        1
+      ],
+      [
+        3,
+        3,
+        4,
+        5,
+        5,
+        5
+      ]
+    ],
+    "solution": [
+      5,
+      1,
+      4,
+      2,
+      0,
+      3
+    ]
+  },
+  {
+    "uid": "original-1",
+    "size": 6,
+    "regions": [
+      [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        0,
+        2,
+        2,
+        1,
+        1,
+        1
+      ],
+      [
+        0,
+        2,
+        3,
+        4,
+        4,
+        1
+      ],
+      [
+        5,
+        3,
+        3,
+        4,
+        4,
+        4
+      ],
+      [
+        5,
+        3,
+        3,
+        3,
+        4,
+        4
+      ],
+      [
+        5,
+        5,
+        5,
+        3,
+        4,
+        4
+      ]
+    ],
+    "solution": [
+      4,
+      2,
+      0,
+      5,
+      3,
+      1
+    ]
+  },
+{
+  "uid": "8x8-easy-01",
+  "size": 8,
+  "tier": "簡單",
+  "regions": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      6,
+      6,
+      6,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      6,
+      6,
+      2,
+      6,
+      6,
+      0
+    ],
+    [
+      3,
+      0,
+      6,
+      6,
+      6,
+      6,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      6,
+      6,
+      6,
+      6,
+      0,
+      4
+    ],
+    [
+      0,
+      5,
+      6,
+      6,
+      6,
+      6,
+      0,
+      0
+    ],
+    [
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    [
+      6,
+      6,
+      6,
+      6,
+      6,
+      7,
+      6,
+      6
+    ]
+  ],
+  "solution": [
+    2,
+    6,
+    4,
+    0,
+    7,
+    1,
+    3,
+    5
+  ]
+},
+{
+  "uid": "8x8-easy-02",
+  "size": 8,
+  "tier": "簡單",
+  "regions": [
+    [
+      3,
+      3,
+      3,
+      0,
+      3,
+      3,
+      3,
+      3
+    ],
+    [
+      3,
+      6,
+      3,
+      3,
+      3,
+      3,
+      3,
+      1
+    ],
+    [
+      3,
+      6,
+      6,
+      6,
+      6,
+      2,
+      3,
+      3
+    ],
+    [
+      3,
+      3,
+      6,
+      6,
+      6,
+      6,
+      6,
+      3
+    ],
+    [
+      3,
+      3,
+      6,
+      6,
+      6,
+      6,
+      4,
+      6
+    ],
+    [
+      3,
+      3,
+      5,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    [
+      3,
+      3,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    [
+      7,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ]
+  ],
+  "solution": [
+    3,
+    7,
+    5,
+    1,
+    6,
+    2,
+    4,
+    0
+  ]
+},
+{
+  "uid": "8x8-easy-03",
+  "size": 8,
+  "tier": "簡單",
+  "regions": [
+    [
+      4,
+      4,
+      0,
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    [
+      4,
+      4,
+      4,
+      4,
+      4,
+      1,
+      6,
+      4
+    ],
+    [
+      2,
+      4,
+      6,
+      6,
+      4,
+      6,
+      6,
+      4
+    ],
+    [
+      4,
+      4,
+      6,
+      6,
+      4,
+      6,
+      3,
+      4
+    ],
+    [
+      4,
+      6,
+      6,
+      4,
+      4,
+      6,
+      4,
+      4
+    ],
+    [
+      4,
+      6,
+      6,
+      6,
+      6,
+      6,
+      4,
+      5
+    ],
+    [
+      4,
+      6,
+      6,
+      6,
+      4,
+      4,
+      4,
+      6
+    ],
+    [
+      4,
+      7,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ]
+  ],
+  "solution": [
+    2,
+    5,
+    0,
+    6,
+    4,
+    7,
+    3,
+    1
+  ]
+},
+{
+  "uid": "8x8-easy-04",
+  "size": 8,
+  "tier": "簡單",
+  "regions": [
+    [
+      7,
+      7,
+      0,
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    [
+      1,
+      7,
+      7,
+      7,
+      7,
+      4,
+      4,
+      4
+    ],
+    [
+      5,
+      5,
+      5,
+      2,
+      7,
+      4,
+      4,
+      4
+    ],
+    [
+      5,
+      5,
+      5,
+      5,
+      7,
+      3,
+      4,
+      4
+    ],
+    [
+      5,
+      5,
+      5,
+      7,
+      7,
+      4,
+      4,
+      4
+    ],
+    [
+      5,
+      5,
+      5,
+      7,
+      4,
+      4,
+      7,
+      7
+    ],
+    [
+      5,
+      5,
+      5,
+      7,
+      6,
+      4,
+      4,
+      7
+    ],
+    [
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ]
+  ],
+  "solution": [
+    2,
+    0,
+    3,
+    5,
+    7,
+    1,
+    4,
+    6
+  ]
+},
+{
+  "uid": "8x8-easy-05",
+  "size": 8,
+  "tier": "簡單",
+  "regions": [
+    [
+      0,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    [
+      7,
+      7,
+      3,
+      3,
+      3,
+      3,
+      3,
+      1
+    ],
+    [
+      7,
+      3,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    [
+      7,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    [
+      7,
+      3,
+      3,
+      4,
+      3,
+      3,
+      3,
+      5
+    ],
+    [
+      7,
+      3,
+      3,
+      3,
+      3,
+      5,
+      5,
+      5
+    ],
+    [
+      7,
+      3,
+      3,
+      3,
+      6,
+      5,
+      5,
+      5
+    ],
+    [
+      7,
+      7,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ]
+  ],
+  "solution": [
+    0,
+    7,
+    2,
+    5,
+    3,
+    6,
+    4,
+    1
+  ]
+},
+{
+  "uid": "8x8-easy-06",
+  "size": 8,
+  "tier": "簡單",
+  "regions": [
+    [
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1
+    ],
+    [
+      1,
+      1,
+      3,
+      1,
+      1,
+      1,
+      1,
+      3
+    ],
+    [
+      2,
+      1,
+      3,
+      3,
+      1,
+      3,
+      3,
+      3
+    ],
+    [
+      1,
+      1,
+      3,
+      3,
+      1,
+      3,
+      3,
+      3
+    ],
+    [
+      1,
+      4,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      3,
+      5
+    ],
+    [
+      1,
+      7,
+      6,
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    [
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ]
+  ],
+  "solution": [
+    5,
+    3,
+    0,
+    6,
+    1,
+    7,
+    2,
+    4
+  ]
+},
+{
+  "uid": "8x8-easy-07",
+  "size": 8,
+  "tier": "簡單",
+  "regions": [
+    [
+      0,
+      5,
+      5,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      5,
+      5,
+      5,
+      5,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      5,
+      5,
+      5,
+      5,
+      2,
+      1,
+      1,
+      1
+    ],
+    [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      3,
+      1
+    ],
+    [
+      5,
+      6,
+      6,
+      4,
+      4,
+      5,
+      6,
+      1
+    ],
+    [
+      5,
+      5,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    [
+      5,
+      5,
+      5,
+      5,
+      5,
+      6,
+      6,
+      6
+    ],
+    [
+      5,
+      5,
+      7,
+      6,
+      6,
+      6,
+      6,
+      6
+    ]
+  ],
+  "solution": [
+    0,
+    7,
+    4,
+    6,
+    3,
+    1,
+    5,
+    2
+  ]
+},
+{
+  "uid": "8x8-easy-08",
+  "size": 8,
+  "tier": "簡單",
+  "regions": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      3,
+      3,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      3,
+      3,
+      3,
+      0,
+      5,
+      5,
+      0,
+      2
+    ],
+    [
+      3,
+      3,
+      3,
+      0,
+      5,
+      5,
+      5,
+      5
+    ],
+    [
+      3,
+      3,
+      3,
+      0,
+      4,
+      5,
+      5,
+      5
+    ],
+    [
+      3,
+      0,
+      3,
+      0,
+      5,
+      5,
+      5,
+      5
+    ],
+    [
+      6,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5
+    ],
+    [
+      0,
+      0,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ]
+  ],
+  "solution": [
+    5,
+    2,
+    7,
+    1,
+    4,
+    6,
+    0,
+    3
+  ]
+},
+{
+  "uid": "8x8-easy-09",
+  "size": 8,
+  "tier": "簡單",
+  "regions": [
+    [
+      2,
+      2,
+      2,
+      2,
+      2,
+      0,
+      0,
+      2
+    ],
+    [
+      2,
+      2,
+      2,
+      2,
+      1,
+      0,
+      0,
+      2
+    ],
+    [
+      2,
+      2,
+      2,
+      3,
+      3,
+      2,
+      2,
+      2
+    ],
+    [
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      2,
+      2
+    ],
+    [
+      4,
+      2,
+      3,
+      3,
+      3,
+      3,
+      6,
+      2
+    ],
+    [
+      4,
+      2,
+      5,
+      6,
+      6,
+      6,
+      6,
+      2
+    ],
+    [
+      2,
+      2,
+      2,
+      2,
+      6,
+      6,
+      2,
+      2
+    ],
+    [
+      2,
+      7,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  ],
+  "solution": [
+    6,
+    4,
+    7,
+    3,
+    0,
+    2,
+    5,
+    1
+  ]
+},
+{
+  "uid": "8x8-easy-10",
+  "size": 8,
+  "tier": "簡單",
+  "regions": [
+    [
+      6,
+      0,
+      0,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    [
+      6,
+      6,
+      6,
+      6,
+      3,
+      3,
+      1,
+      3
+    ],
+    [
+      6,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3
+    ],
+    [
+      6,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    [
+      6,
+      4,
+      2,
+      6,
+      3,
+      3,
+      3,
+      3
+    ],
+    [
+      6,
+      4,
+      2,
+      6,
+      3,
+      5,
+      5,
+      3
+    ],
+    [
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    [
+      6,
+      6,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ]
+  ],
+  "solution": [
+    2,
+    6,
+    3,
+    7,
+    1,
+    5,
+    0,
+    4
+  ]
+},
+{
+  "uid": "8x8-medium-01",
+  "size": 8,
+  "tier": "普通",
+  "regions": [
+    [
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      0,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      2,
+      1,
+      1,
+      3,
+      3,
+      3,
+      0
+    ],
+    [
+      0,
+      4,
+      4,
+      4,
+      4,
+      3,
+      3,
+      0
+    ],
+    [
+      0,
+      4,
+      4,
+      4,
+      4,
+      4,
+      0,
+      0
+    ],
+    [
+      0,
+      4,
+      4,
+      4,
+      4,
+      4,
+      0,
+      5
+    ],
+    [
+      0,
+      4,
+      6,
+      4,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      0,
+      0
+    ]
+  ],
+  "solution": [
+    0,
+    3,
+    1,
+    6,
+    4,
+    7,
+    2,
+    5
+  ]
+},
+{
+  "uid": "8x8-medium-02",
+  "size": 8,
+  "tier": "普通",
+  "regions": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5
+    ],
+    [
+      5,
+      5,
+      0,
+      1,
+      5,
+      5,
+      2,
+      5
+    ],
+    [
+      5,
+      3,
+      3,
+      5,
+      5,
+      4,
+      2,
+      2
+    ],
+    [
+      5,
+      3,
+      3,
+      5,
+      4,
+      4,
+      2,
+      2
+    ],
+    [
+      5,
+      3,
+      5,
+      5,
+      4,
+      4,
+      4,
+      2
+    ],
+    [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    [
+      6,
+      5,
+      5,
+      7,
+      7,
+      7,
+      5,
+      5
+    ],
+    [
+      5,
+      5,
+      5,
+      7,
+      7,
+      5,
+      5,
+      5
+    ]
+  ],
+  "solution": [
+    1,
+    3,
+    6,
+    2,
+    5,
+    7,
+    0,
+    4
+  ]
+},
+{
+  "uid": "8x8-medium-03",
+  "size": 8,
+  "tier": "普通",
+  "regions": [
+    [
+      2,
+      2,
+      0,
+      2,
+      2,
+      2,
+      1,
+      1
+    ],
+    [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      1,
+      1
+    ],
+    [
+      2,
+      4,
+      3,
+      2,
+      2,
+      2,
+      1,
+      2
+    ],
+    [
+      4,
+      4,
+      3,
+      3,
+      3,
+      2,
+      2,
+      2
+    ],
+    [
+      4,
+      4,
+      4,
+      3,
+      3,
+      2,
+      6,
+      2
+    ],
+    [
+      2,
+      4,
+      4,
+      4,
+      5,
+      2,
+      6,
+      2
+    ],
+    [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      6,
+      6
+    ],
+    [
+      7,
+      2,
+      2,
+      2,
+      6,
+      6,
+      6,
+      6
+    ]
+  ],
+  "solution": [
+    2,
+    7,
+    5,
+    3,
+    1,
+    4,
+    6,
+    0
+  ]
+},
+{
+  "uid": "8x8-medium-04",
+  "size": 8,
+  "tier": "普通",
+  "regions": [
+    [
+      2,
+      2,
+      2,
+      0,
+      2,
+      2,
+      1,
+      1
+    ],
+    [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      1,
+      1
+    ],
+    [
+      2,
+      7,
+      7,
+      2,
+      2,
+      2,
+      1,
+      1
+    ],
+    [
+      3,
+      7,
+      2,
+      2,
+      2,
+      4,
+      4,
+      1
+    ],
+    [
+      7,
+      7,
+      2,
+      2,
+      2,
+      4,
+      4,
+      4
+    ],
+    [
+      7,
+      5,
+      2,
+      2,
+      2,
+      4,
+      6,
+      6
+    ],
+    [
+      7,
+      5,
+      2,
+      2,
+      4,
+      4,
+      6,
+      7
+    ],
+    [
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ]
+  ],
+  "solution": [
+    3,
+    7,
+    4,
+    0,
+    5,
+    1,
+    6,
+    2
+  ]
+},
+{
+  "uid": "8x8-medium-05",
+  "size": 8,
+  "tier": "普通",
+  "regions": [
+    [
+      4,
+      4,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      4,
+      4,
+      0,
+      0,
+      0,
+      1,
+      3,
+      0
+    ],
+    [
+      2,
+      4,
+      0,
+      3,
+      0,
+      3,
+      3,
+      3
+    ],
+    [
+      4,
+      4,
+      4,
+      3,
+      3,
+      3,
+      3,
+      4
+    ],
+    [
+      4,
+      3,
+      4,
+      3,
+      3,
+      3,
+      4,
+      4
+    ],
+    [
+      4,
+      3,
+      3,
+      3,
+      5,
+      4,
+      4,
+      6
+    ],
+    [
+      4,
+      4,
+      4,
+      3,
+      3,
+      4,
+      6,
+      6
+    ],
+    [
+      4,
+      7,
+      4,
+      4,
+      4,
+      4,
+      6,
+      6
+    ]
+  ],
+  "solution": [
+    3,
+    5,
+    0,
+    6,
+    2,
+    4,
+    7,
+    1
+  ]
+},
+{
+  "uid": "8x8-medium-06",
+  "size": 8,
+  "tier": "普通",
+  "regions": [
+    [
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      1,
+      1,
+      1,
+      2,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      4,
+      4,
+      4,
+      2,
+      2,
+      1,
+      3,
+      3
+    ],
+    [
+      4,
+      4,
+      4,
+      2,
+      1,
+      1,
+      3,
+      1
+    ],
+    [
+      4,
+      4,
+      4,
+      1,
+      1,
+      3,
+      3,
+      1
+    ],
+    [
+      4,
+      4,
+      1,
+      1,
+      5,
+      5,
+      5,
+      1
+    ],
+    [
+      4,
+      4,
+      1,
+      6,
+      5,
+      5,
+      5,
+      1
+    ],
+    [
+      7,
+      4,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  ],
+  "solution": [
+    1,
+    7,
+    4,
+    6,
+    2,
+    5,
+    3,
+    0
+  ]
+},
+{
+  "uid": "8x8-medium-07",
+  "size": 8,
+  "tier": "普通",
+  "regions": [
+    [
+      0,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    [
+      6,
+      6,
+      3,
+      3,
+      3,
+      6,
+      6,
+      1
+    ],
+    [
+      4,
+      4,
+      4,
+      3,
+      3,
+      2,
+      6,
+      6
+    ],
+    [
+      4,
+      4,
+      3,
+      3,
+      3,
+      6,
+      6,
+      6
+    ],
+    [
+      4,
+      4,
+      3,
+      6,
+      3,
+      3,
+      3,
+      6
+    ],
+    [
+      4,
+      7,
+      3,
+      6,
+      3,
+      3,
+      5,
+      6
+    ],
+    [
+      7,
+      7,
+      3,
+      6,
+      6,
+      3,
+      6,
+      6
+    ],
+    [
+      7,
+      7,
+      7,
+      7,
+      6,
+      6,
+      6,
+      6
+    ]
+  ],
+  "solution": [
+    0,
+    7,
+    5,
+    3,
+    1,
+    6,
+    4,
+    2
+  ]
+},
+{
+  "uid": "8x8-medium-08",
+  "size": 8,
+  "tier": "普通",
+  "regions": [
+    [
+      1,
+      1,
+      0,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    [
+      1,
+      1,
+      1,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    [
+      1,
+      1,
+      1,
+      5,
+      2,
+      2,
+      3,
+      5
+    ],
+    [
+      1,
+      1,
+      5,
+      5,
+      2,
+      2,
+      3,
+      5
+    ],
+    [
+      1,
+      5,
+      5,
+      4,
+      2,
+      2,
+      3,
+      5
+    ],
+    [
+      1,
+      5,
+      6,
+      6,
+      6,
+      2,
+      6,
+      5
+    ],
+    [
+      1,
+      5,
+      5,
+      6,
+      6,
+      6,
+      6,
+      5
+    ],
+    [
+      5,
+      5,
+      5,
+      5,
+      6,
+      6,
+      6,
+      7
+    ]
+  ],
+  "solution": [
+    2,
+    0,
+    4,
+    6,
+    3,
+    1,
+    5,
+    7
+  ]
+},
+{
+  "uid": "8x8-medium-09",
+  "size": 8,
+  "tier": "普通",
+  "regions": [
+    [
+      2,
+      2,
+      0,
+      0,
+      0,
+      6,
+      6,
+      6
+    ],
+    [
+      2,
+      2,
+      1,
+      0,
+      0,
+      3,
+      3,
+      6
+    ],
+    [
+      2,
+      2,
+      4,
+      4,
+      0,
+      0,
+      3,
+      6
+    ],
+    [
+      2,
+      4,
+      4,
+      3,
+      3,
+      3,
+      3,
+      6
+    ],
+    [
+      6,
+      6,
+      4,
+      4,
+      6,
+      6,
+      6,
+      6
+    ],
+    [
+      6,
+      4,
+      4,
+      4,
+      6,
+      5,
+      5,
+      5
+    ],
+    [
+      6,
+      6,
+      4,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    [
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      7,
+      6
+    ]
+  ],
+  "solution": [
+    4,
+    2,
+    0,
+    5,
+    3,
+    7,
+    1,
+    6
+  ]
+},
+{
+  "uid": "8x8-medium-10",
+  "size": 8,
+  "tier": "普通",
+  "regions": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1
+    ],
+    [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      2,
+      2,
+      2,
+      4,
+      4,
+      4,
+      1,
+      1
+    ],
+    [
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      4,
+      1
+    ],
+    [
+      5,
+      5,
+      5,
+      4,
+      4,
+      1,
+      1,
+      1
+    ],
+    [
+      5,
+      5,
+      5,
+      5,
+      5,
+      1,
+      1,
+      1
+    ],
+    [
+      5,
+      5,
+      1,
+      1,
+      1,
+      1,
+      7,
+      6
+    ],
+    [
+      1,
+      1,
+      1,
+      7,
+      7,
+      7,
+      7,
+      6
+    ]
+  ],
+  "solution": [
+    3,
+    6,
+    0,
+    2,
+    4,
+    1,
+    7,
+    5
+  ]
+},
+{
+  "uid": "8x8-hard-01",
+  "size": 8,
+  "tier": "困難",
+  "regions": [
+    [
+      2,
+      2,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1
+    ],
+    [
+      2,
+      2,
+      2,
+      0,
+      0,
+      1,
+      1,
+      1
+    ],
+    [
+      2,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      2,
+      2,
+      1,
+      1,
+      1,
+      4,
+      3,
+      1
+    ],
+    [
+      5,
+      5,
+      4,
+      4,
+      4,
+      4,
+      3,
+      1
+    ],
+    [
+      5,
+      5,
+      5,
+      6,
+      4,
+      1,
+      1,
+      1
+    ],
+    [
+      5,
+      5,
+      5,
+      6,
+      4,
+      1,
+      6,
+      6
+    ],
+    [
+      5,
+      5,
+      5,
+      6,
+      6,
+      6,
+      6,
+      7
+    ]
+  ],
+  "solution": [
+    2,
+    5,
+    0,
+    6,
+    4,
+    1,
+    3,
+    7
+  ]
+},
+{
+  "uid": "8x8-hard-02",
+  "size": 8,
+  "tier": "困難",
+  "regions": [
+    [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      0,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1,
+      1
+    ],
+    [
+      0,
+      2,
+      3,
+      1,
+      1,
+      1,
+      4,
+      1
+    ],
+    [
+      3,
+      3,
+      3,
+      3,
+      3,
+      1,
+      4,
+      1
+    ],
+    [
+      3,
+      1,
+      3,
+      3,
+      1,
+      1,
+      4,
+      1
+    ],
+    [
+      5,
+      1,
+      1,
+      1,
+      1,
+      4,
+      4,
+      1
+    ],
+    [
+      5,
+      5,
+      1,
+      6,
+      6,
+      7,
+      7,
+      1
+    ],
+    [
+      5,
+      5,
+      5,
+      7,
+      7,
+      7,
+      7,
+      1
+    ]
+  ],
+  "solution": [
+    2,
+    7,
+    1,
+    4,
+    6,
+    0,
+    3,
+    5
+  ]
+},
+{
+  "uid": "8x8-hard-03",
+  "size": 8,
+  "tier": "困難",
+  "regions": [
+    [
+      1,
+      1,
+      1,
+      1,
+      0,
+      2,
+      2,
+      2
+    ],
+    [
+      2,
+      1,
+      1,
+      1,
+      2,
+      2,
+      3,
+      2
+    ],
+    [
+      2,
+      1,
+      2,
+      2,
+      2,
+      3,
+      3,
+      2
+    ],
+    [
+      2,
+      2,
+      2,
+      5,
+      4,
+      3,
+      3,
+      3
+    ],
+    [
+      2,
+      5,
+      5,
+      5,
+      4,
+      4,
+      3,
+      3
+    ],
+    [
+      2,
+      5,
+      5,
+      5,
+      7,
+      4,
+      3,
+      3
+    ],
+    [
+      5,
+      5,
+      5,
+      7,
+      7,
+      6,
+      6,
+      7
+    ],
+    [
+      5,
+      5,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ]
+  ],
+  "solution": [
+    4,
+    2,
+    0,
+    7,
+    5,
+    1,
+    6,
+    3
+  ]
+},
+{
+  "uid": "8x8-hard-04",
+  "size": 8,
+  "tier": "困難",
+  "regions": [
+    [
+      0,
+      0,
+      0,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      2,
+      5,
+      5,
+      1
+    ],
+    [
+      0,
+      0,
+      3,
+      2,
+      2,
+      2,
+      5,
+      6
+    ],
+    [
+      0,
+      3,
+      3,
+      2,
+      5,
+      2,
+      5,
+      6
+    ],
+    [
+      4,
+      3,
+      3,
+      3,
+      5,
+      5,
+      5,
+      6
+    ],
+    [
+      6,
+      6,
+      3,
+      6,
+      5,
+      5,
+      6,
+      6
+    ],
+    [
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    [
+      6,
+      6,
+      6,
+      6,
+      6,
+      7,
+      7,
+      7
+    ]
+  ],
+  "solution": [
+    1,
+    7,
+    4,
+    2,
+    0,
+    5,
+    3,
+    6
+  ]
+},
+{
+  "uid": "8x8-hard-05",
+  "size": 8,
+  "tier": "困難",
+  "regions": [
+    [
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      2
+    ],
+    [
+      1,
+      1,
+      1,
+      1,
+      0,
+      4,
+      0,
+      2
+    ],
+    [
+      2,
+      1,
+      1,
+      4,
+      4,
+      4,
+      4,
+      2
+    ],
+    [
+      2,
+      1,
+      3,
+      4,
+      4,
+      4,
+      4,
+      2
+    ],
+    [
+      2,
+      2,
+      2,
+      2,
+      4,
+      2,
+      2,
+      2
+    ],
+    [
+      6,
+      6,
+      6,
+      2,
+      4,
+      2,
+      5,
+      7
+    ],
+    [
+      6,
+      6,
+      6,
+      2,
+      2,
+      2,
+      5,
+      7
+    ],
+    [
+      6,
+      6,
+      6,
+      6,
+      7,
+      7,
+      7,
+      7
+    ]
+  ],
+  "solution": [
+    5,
+    3,
+    0,
+    2,
+    4,
+    6,
+    1,
+    7
+  ]
+},
+{
+  "uid": "8x8-hard-06",
+  "size": 8,
+  "tier": "困難",
+  "regions": [
+    [
+      3,
+      0,
+      2,
+      2,
+      2,
+      2,
+      3,
+      3
+    ],
+    [
+      3,
+      0,
+      2,
+      2,
+      2,
+      2,
+      3,
+      1
+    ],
+    [
+      3,
+      3,
+      3,
+      2,
+      2,
+      2,
+      3,
+      1
+    ],
+    [
+      6,
+      3,
+      3,
+      2,
+      3,
+      3,
+      3,
+      5
+    ],
+    [
+      6,
+      3,
+      4,
+      4,
+      3,
+      5,
+      3,
+      5
+    ],
+    [
+      6,
+      3,
+      3,
+      4,
+      3,
+      5,
+      3,
+      5
+    ],
+    [
+      6,
+      6,
+      3,
+      3,
+      3,
+      5,
+      3,
+      5
+    ],
+    [
+      6,
+      6,
+      6,
+      6,
+      7,
+      5,
+      5,
+      5
+    ]
+  ],
+  "solution": [
+    1,
+    7,
+    3,
+    6,
+    2,
+    5,
+    0,
+    4
+  ]
+},
+{
+  "uid": "8x8-hard-07",
+  "size": 8,
+  "tier": "困難",
+  "regions": [
+    [
+      2,
+      2,
+      1,
+      1,
+      1,
+      2,
+      2,
+      0
+    ],
+    [
+      2,
+      2,
+      1,
+      1,
+      1,
+      1,
+      2,
+      0
+    ],
+    [
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      2,
+      2
+    ],
+    [
+      2,
+      2,
+      3,
+      3,
+      3,
+      5,
+      5,
+      2
+    ],
+    [
+      7,
+      2,
+      4,
+      3,
+      3,
+      5,
+      5,
+      2
+    ],
+    [
+      7,
+      2,
+      6,
+      6,
+      5,
+      5,
+      5,
+      2
+    ],
+    [
+      7,
+      2,
+      6,
+      6,
+      5,
+      5,
+      5,
+      2
+    ],
+    [
+      7,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  ],
+  "solution": [
+    7,
+    5,
+    1,
+    4,
+    2,
+    6,
+    3,
+    0
+  ]
+},
+{
+  "uid": "8x8-hard-08",
+  "size": 8,
+  "tier": "困難",
+  "regions": [
+    [
+      1,
+      0,
+      0,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    [
+      1,
+      1,
+      3,
+      3,
+      2,
+      2,
+      2,
+      5
+    ],
+    [
+      3,
+      3,
+      3,
+      3,
+      2,
+      2,
+      5,
+      5
+    ],
+    [
+      3,
+      3,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+    ],
+    [
+      3,
+      3,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+    ],
+    [
+      5,
+      3,
+      3,
+      6,
+      4,
+      6,
+      5,
+      5
+    ],
+    [
+      5,
+      3,
+      3,
+      6,
+      6,
+      6,
+      5,
+      7
+    ],
+    [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      7
+    ]
+  ],
+  "solution": [
+    2,
+    0,
+    5,
+    1,
+    4,
+    6,
+    3,
+    7
+  ]
+},
+{
+  "uid": "8x8-hard-09",
+  "size": 8,
+  "tier": "困難",
+  "regions": [
+    [
+      3,
+      0,
+      1,
+      1,
+      1,
+      1,
+      2,
+      2
+    ],
+    [
+      3,
+      3,
+      3,
+      1,
+      1,
+      1,
+      2,
+      2
+    ],
+    [
+      3,
+      5,
+      3,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    [
+      3,
+      5,
+      3,
+      3,
+      4,
+      4,
+      4,
+      2
+    ],
+    [
+      3,
+      5,
+      5,
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    [
+      3,
+      5,
+      5,
+      5,
+      5,
+      4,
+      4,
+      4
+    ],
+    [
+      3,
+      7,
+      5,
+      6,
+      6,
+      4,
+      4,
+      4
+    ],
+    [
+      7,
+      7,
+      7,
+      6,
+      6,
+      6,
+      4,
+      4
+    ]
+  ],
+  "solution": [
+    1,
+    5,
+    7,
+    3,
+    6,
+    2,
+    4,
+    0
+  ]
+},
+{
+  "uid": "8x8-hard-10",
+  "size": 8,
+  "tier": "困難",
+  "regions": [
+    [
+      4,
+      4,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    [
+      4,
+      4,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1
+    ],
+    [
+      4,
+      4,
+      2,
+      3,
+      2,
+      2,
+      2,
+      1
+    ],
+    [
+      4,
+      4,
+      3,
+      3,
+      3,
+      3,
+      2,
+      7
+    ],
+    [
+      4,
+      4,
+      4,
+      3,
+      5,
+      5,
+      2,
+      7
+    ],
+    [
+      4,
+      6,
+      5,
+      5,
+      5,
+      5,
+      2,
+      7
+    ],
+    [
+      4,
+      6,
+      6,
+      5,
+      2,
+      2,
+      2,
+      7
+    ],
+    [
+      4,
+      6,
+      6,
+      5,
+      5,
+      7,
+      7,
+      7
+    ]
+  ],
+  "solution": [
+    7,
+    5,
+    2,
+    4,
+    0,
+    3,
+    1,
+    6
+  ]
+}
+];
+
+  </script>
+  <script>
+window.CatLogicSolver = (() => {
+  function validateCats(puzzle, marks) {
+    const n = puzzle.size;
+    const cats = [];
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (marks[r][c] === 'cat') cats.push({ r, c, region: puzzle.regions[r][c] });
+      }
+    }
+
+    const conflicts = new Set();
+    const key = (r, c) => `${r},${c}`;
+    for (let i = 0; i < cats.length; i++) {
+      for (let j = i + 1; j < cats.length; j++) {
+        const a = cats[i], b = cats[j];
+        const sameRow = a.r === b.r;
+        const sameCol = a.c === b.c;
+        const sameRegion = a.region === b.region;
+        const diagAdjacent = Math.abs(a.r - b.r) === 1 && Math.abs(a.c - b.c) === 1;
+        if (sameRow || sameCol || sameRegion || diagAdjacent) {
+          conflicts.add(key(a.r, a.c));
+          conflicts.add(key(b.r, b.c));
+        }
+      }
+    }
+
+    let solved = cats.length === n && conflicts.size === 0;
+    if (solved) {
+      const rowCount = Array(n).fill(0), colCount = Array(n).fill(0), regCount = Array(n).fill(0);
+      for (const cat of cats) {
+        rowCount[cat.r]++; colCount[cat.c]++; regCount[cat.region]++;
+      }
+      solved = rowCount.every(v => v === 1) && colCount.every(v => v === 1) && regCount.every(v => v === 1);
+    }
+    return { conflicts, solved, catCount: cats.length };
+  }
+
+  function countSolutions(puzzle, cap = 2) {
+    const n = puzzle.size;
+    const placement = Array(n).fill(-1);
+    const usedCols = new Set();
+    const usedRegions = new Set();
+    let count = 0;
+
+    function valid(r, c) {
+      const reg = puzzle.regions[r][c];
+      if (usedCols.has(c) || usedRegions.has(reg)) return false;
+      if (r > 0 && placement[r - 1] !== -1 && Math.abs(placement[r - 1] - c) === 1) return false;
+      return true;
+    }
+
+    function dfs(r) {
+      if (count >= cap) return;
+      if (r === n) { count++; return; }
+      for (let c = 0; c < n; c++) {
+        if (!valid(r, c)) continue;
+        const reg = puzzle.regions[r][c];
+        placement[r] = c;
+        usedCols.add(c);
+        usedRegions.add(reg);
+        dfs(r + 1);
+        placement[r] = -1;
+        usedCols.delete(c);
+        usedRegions.delete(reg);
+        if (count >= cap) return;
+      }
+    }
+    dfs(0);
+    return count;
+  }
+
+  // 第一層：模擬玩家最直覺的「唯一候選」推理。
+  // 放下一隻貓後，排除同列、同欄、同區域與四個斜角，再繼續尋找唯一候選。
+  function simulateSingles(puzzle) {
+    const n = puzzle.size;
+    const OPEN = 0, CAT = 1, BLOCKED = -1;
+    const status = Array.from({ length: n }, () => Array(n).fill(OPEN));
+    const regionSizes = Array(n).fill(0);
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) regionSizes[puzzle.regions[r][c]]++;
+    }
+    const startingSingletons = regionSizes.filter(v => v === 1).length;
+    let placed = 0;
+
+    function placeCat(r, c) {
+      if (status[r][c] !== OPEN) return false;
+      status[r][c] = CAT;
+      placed++;
+      const region = puzzle.regions[r][c];
+      for (let rr = 0; rr < n; rr++) {
+        for (let cc = 0; cc < n; cc++) {
+          if (rr === r && cc === c) continue;
+          const blocked =
+            rr === r ||
+            cc === c ||
+            puzzle.regions[rr][cc] === region ||
+            (Math.abs(rr - r) === 1 && Math.abs(cc - c) === 1);
+          if (blocked && status[rr][cc] === OPEN) status[rr][cc] = BLOCKED;
+        }
+      }
+      return true;
+    }
+
+    function units() {
+      const all = [];
+      for (let r = 0; r < n; r++) all.push(Array.from({ length: n }, (_, c) => [r, c]));
+      for (let c = 0; c < n; c++) all.push(Array.from({ length: n }, (_, r) => [r, c]));
+      for (let region = 0; region < n; region++) {
+        const cells = [];
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (puzzle.regions[r][c] === region) cells.push([r, c]);
+          }
+        }
+        all.push(cells);
+      }
+      return all;
+    }
+
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const cells of units()) {
+        if (cells.some(([r, c]) => status[r][c] === CAT)) continue;
+        const candidates = cells.filter(([r, c]) => status[r][c] === OPEN);
+        if (candidates.length === 1) {
+          placeCat(candidates[0][0], candidates[0][1]);
+          changed = true;
+          break;
+        }
+      }
+    }
+
+    return {
+      placed,
+      solved: placed === n,
+      startingSingletons
+    };
+  }
+
+  // 第二層：用 row-variable CSP + arc consistency 估計仍需要多少層試探。
+  // 深度與節點數越大，代表只靠直接排除越不容易看出答案。
+  function searchComplexity(puzzle) {
+    const n = puzzle.size;
+    let nodes = 0;
+    let maxDepth = 0;
+
+    function compatible(r, c, s, d) {
+      if (c === d) return false;
+      if (puzzle.regions[r][c] === puzzle.regions[s][d]) return false;
+      if (Math.abs(r - s) === 1 && Math.abs(c - d) === 1) return false;
+      return true;
+    }
+
+    function cloneDomains(domains) {
+      return domains.map(set => new Set(set));
+    }
+
+    function propagate(domains) {
+      const queue = [];
+      for (let r = 0; r < n; r++) {
+        for (let s = 0; s < n; s++) {
+          if (r !== s) queue.push([r, s]);
+        }
+      }
+
+      while (queue.length) {
+        const [r, s] = queue.shift();
+        let revised = false;
+        for (const c of Array.from(domains[r])) {
+          let supported = false;
+          for (const d of domains[s]) {
+            if (compatible(r, c, s, d)) {
+              supported = true;
+              break;
+            }
+          }
+          if (!supported) {
+            domains[r].delete(c);
+            revised = true;
+          }
+        }
+
+        if (domains[r].size === 0) return false;
+        if (revised) {
+          for (let t = 0; t < n; t++) {
+            if (t !== r && t !== s) queue.push([t, r]);
+          }
+        }
+      }
+      return true;
+    }
+
+    function dfs(domains, depth) {
+      nodes++;
+      maxDepth = Math.max(maxDepth, depth);
+      const next = cloneDomains(domains);
+      if (!propagate(next)) return false;
+      if (next.every(domain => domain.size === 1)) return true;
+
+      let row = -1;
+      let bestSize = Infinity;
+      for (let r = 0; r < n; r++) {
+        const size = next[r].size;
+        if (size > 1 && size < bestSize) {
+          bestSize = size;
+          row = r;
+        }
+      }
+
+      for (const col of next[row]) {
+        const branch = cloneDomains(next);
+        branch[row] = new Set([col]);
+        if (dfs(branch, depth + 1)) return true;
+      }
+      return false;
+    }
+
+    const initial = Array.from({ length: n }, () => new Set(Array.from({ length: n }, (_, i) => i)));
+    dfs(initial, 0);
+    return { branchDepth: maxDepth, searchNodes: nodes };
+  }
+
+  function difficultyLabel(score) {
+    if (score <= 17) return '新手';
+    if (score <= 50) return '簡單';
+    if (score <= 85) return '普通';
+    if (score <= 115) return '進階';
+    if (score <= 135) return '困難';
+    return '挑戰';
+  }
+
+  function assessDifficulty(puzzle) {
+    const singles = simulateSingles(puzzle);
+    const search = searchComplexity(puzzle);
+    let score;
+
+    if (singles.solved) {
+      // 能一路用唯一候選解完：最適合前幾關。
+      // 開局就有越多一格色塊，分數越低。
+      score = 5 + (puzzle.size - singles.startingSingletons) * 3;
+    } else if (singles.placed > 0) {
+      // 開局有明顯突破口，但之後還需要較深的交互推理。
+      score =
+        30 +
+        (puzzle.size - singles.placed) * 4 +
+        search.branchDepth * 8 +
+        search.searchNodes * 0.6 -
+        singles.startingSingletons * 2;
+    } else {
+      // 開局沒有直接唯一候選，會明顯提高人類體感難度。
+      score = 75 + search.branchDepth * 12 + search.searchNodes * 0.7;
+    }
+
+    score = Math.round(score * 10) / 10;
+    return {
+      score,
+      label: difficultyLabel(score),
+      basicPlaced: singles.placed,
+      solvedBySingles: singles.solved,
+      startingSingletons: singles.startingSingletons,
+      branchDepth: search.branchDepth,
+      searchNodes: search.searchNodes
+    };
+  }
+
+  return { validateCats, countSolutions, assessDifficulty };
+})();
+
+  </script>
+  <script>
+(() => {
+  'use strict';
+  const rawPuzzles = window.CAT_LOGIC_PUZZLES || [];
+  if (!rawPuzzles.length) throw new Error('No puzzles loaded.');
+
+  // 6×6 維持原本由易到難；新增的 8×8 分成簡單／普通／困難三段，各段內再依評分排序。
+  const assessedPuzzles = rawPuzzles.map((puzzle) => {
+    const assessment = window.CatLogicSolver.assessDifficulty(puzzle);
+    return {
+      ...puzzle,
+      difficulty: puzzle.tier ? `8×8 ${puzzle.tier}` : assessment.label,
+      difficultyScore: assessment.score,
+      difficultyDetail: assessment
+    };
+  });
+  const tierOrder = { '簡單': 0, '普通': 1, '困難': 2 };
+  const sixBySix = assessedPuzzles.filter(p => p.size === 6).sort((a, b) => a.difficultyScore - b.difficultyScore);
+  const eightByEight = assessedPuzzles.filter(p => p.size === 8).sort((a, b) => {
+    const tierDiff = (tierOrder[a.tier] ?? 99) - (tierOrder[b.tier] ?? 99);
+    return tierDiff || a.difficultyScore - b.difficultyScore;
+  });
+  const puzzles = [...sixBySix, ...eightByEight].map((puzzle, index) => ({ ...puzzle, id: index + 1 }));
+
+  const els = {
+    board: document.getElementById('board'),
+    puzzleLabel: document.getElementById('puzzleLabel'),
+    difficultyLabel: document.getElementById('difficultyLabel'),
+    timer: document.getElementById('timer'),
+    message: document.getElementById('message'),
+    xTool: document.getElementById('xTool'),
+    catTool: document.getElementById('catTool'),
+    undoBtn: document.getElementById('undoBtn'),
+    resetBtn: document.getElementById('resetBtn'),
+    nextBtn: document.getElementById('nextBtn'),
+    levelBtn: document.getElementById('levelBtn'),
+    soundBtn: document.getElementById('soundBtn'),
+    saveBtn: document.getElementById('saveBtn'),
+    saveDialog: document.getElementById('saveDialog'),
+    exportCode: document.getElementById('exportCode'),
+    exportBtn: document.getElementById('exportBtn'),
+    copySaveBtn: document.getElementById('copySaveBtn'),
+    importCode: document.getElementById('importCode'),
+    importBtn: document.getElementById('importBtn'),
+    saveStatus: document.getElementById('saveStatus'),
+    levelDialog: document.getElementById('levelDialog'),
+    levelGrid: document.getElementById('levelGrid'),
+    infoBtn: document.getElementById('infoBtn'),
+    infoDialog: document.getElementById('infoDialog'),
+    winDialog: document.getElementById('winDialog'),
+    winText: document.getElementById('winText'),
+    winNextBtn: document.getElementById('winNextBtn'),
+    winReplayBtn: document.getElementById('winReplayBtn'),
+    winLevelsBtn: document.getElementById('winLevelsBtn'),
+    progressText: document.getElementById('progressText'),
+    progressBar: document.getElementById('progressBar'),
+  };
+
+  const STORAGE_KEY = 'catLogic.v04';
+  const LEGACY_STORAGE_KEY = 'catLogic.v03';
+  const SOUND_STORAGE_KEY = 'catLogic.sound';
+  let state = loadState();
+  let soundEnabled = localStorage.getItem(SOUND_STORAGE_KEY) !== 'off';
+  let audioContext = null;
+  let tool = 'x';
+  let history = [];
+  let timerHandle = null;
+  let sessionStartedAt = Date.now();
+  let winShownFor = null;
+  let dragState = null;
+
+  function getAudioContext() {
+    if (!soundEnabled) return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioContext) audioContext = new AudioCtx();
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+    return audioContext;
+  }
+
+  function tone(freq, duration = 0.07, volume = 0.035, type = 'sine', delay = 0) {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const start = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume), start + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + duration + 0.02);
+  }
+
+  function playSound(kind) {
+    if (!soundEnabled) return;
+    if (kind === 'x') {
+      tone(260, 0.045, 0.022, 'triangle');
+    } else if (kind === 'cat') {
+      tone(560, 0.075, 0.028, 'sine');
+      tone(760, 0.08, 0.022, 'sine', 0.045);
+    } else if (kind === 'erase') {
+      tone(180, 0.045, 0.018, 'sine');
+    } else if (kind === 'tool') {
+      tone(420, 0.045, 0.018, 'triangle');
+    } else if (kind === 'win') {
+      tone(523.25, 0.15, 0.038, 'sine', 0.00);
+      tone(659.25, 0.15, 0.038, 'sine', 0.13);
+      tone(783.99, 0.18, 0.040, 'sine', 0.26);
+      tone(1046.50, 0.34, 0.045, 'sine', 0.41);
+    }
+  }
+
+  function updateSoundButton() {
+    els.soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+    els.soundBtn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+    els.soundBtn.setAttribute('aria-label', soundEnabled ? '關閉音效' : '開啟音效');
+    els.soundBtn.title = soundEnabled ? '音效：開' : '音效：關';
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    localStorage.setItem(SOUND_STORAGE_KEY, soundEnabled ? 'on' : 'off');
+    updateSoundButton();
+    if (soundEnabled) playSound('tool');
+  }
+
+  function blankMarks(n) { return Array.from({ length: n }, () => Array(n).fill('')); }
+
+  function loadState() {
+    const fallback = { current: 0, completed: {}, puzzleStates: {}, bestTimes: {} };
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const loaded = { ...fallback, ...parsed };
+        loaded.current = Number.isInteger(loaded.current) && loaded.current >= 0 && loaded.current < puzzles.length ? loaded.current : 0;
+        return loaded;
+      }
+
+      // v0.1.6 使用新的儲存版本：第一次開啟一定從第 1 關開始。
+      // 若舊版已有破解紀錄，只保留「已破解」資訊，不沿用舊版目前所在關卡。
+      const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw);
+        const migrated = { ...fallback, current: 0 };
+        if (legacy && legacy.completed && typeof legacy.completed === 'object') {
+          migrated.completed = { ...legacy.completed };
+        }
+        return migrated;
+      }
+      return fallback;
+    } catch { return fallback; }
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function encodeBase64Url(text) {
+    const bytes = new TextEncoder().encode(text);
+    let binary = '';
+    bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function decodeBase64Url(text) {
+    let base64 = text.replace(/-/g, '+').replace(/_/g, '/');
+    while (base64.length % 4) base64 += '=';
+    const binary = atob(base64);
+    const bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
+  function makeSaveCode() {
+    commitElapsed();
+    const payload = {
+      v: 1,
+      current: state.current,
+      completed: state.completed || {},
+      puzzleStates: state.puzzleStates || {},
+      bestTimes: state.bestTimes || {},
+    };
+    return 'CL1-' + encodeBase64Url(JSON.stringify(payload));
+  }
+
+  function sanitizeImportedState(data) {
+    if (!data || data.v !== 1) throw new Error('不支援的存檔版本');
+    const clean = { current: 0, completed: {}, puzzleStates: {}, bestTimes: {} };
+
+    if (Number.isInteger(data.current) && data.current >= 0 && data.current < puzzles.length) clean.current = data.current;
+
+    if (data.completed && typeof data.completed === 'object') {
+      for (const p of puzzles) if (data.completed[p.id] === true) clean.completed[p.id] = true;
+    }
+
+    // 不允許匯入後直接停在尚未解鎖的關卡。
+    let highestUnlocked = 0;
+    for (let i = 1; i < puzzles.length; i++) {
+      const prev = puzzles[i - 1];
+      if (clean.completed[prev.id] || clean.completed[puzzles[i].id]) highestUnlocked = i;
+      else break;
+    }
+    clean.current = Math.min(clean.current, highestUnlocked);
+
+    if (data.bestTimes && typeof data.bestTimes === 'object') {
+      for (const p of puzzles) {
+        const t = Number(data.bestTimes[p.id]);
+        if (Number.isFinite(t) && t >= 0 && t < 8640000) clean.bestTimes[p.id] = Math.floor(t);
+      }
+    }
+
+    if (data.puzzleStates && typeof data.puzzleStates === 'object') {
+      for (const p of puzzles) {
+        const ps = data.puzzleStates[p.id];
+        if (!ps || typeof ps !== 'object') continue;
+        const marks = ps.marks;
+        if (!Array.isArray(marks) || marks.length !== p.size || !marks.every(row => Array.isArray(row) && row.length === p.size)) continue;
+        const cleanMarks = marks.map(row => row.map(mark => (mark === 'cat' || mark === 'x') ? mark : ''));
+        const elapsed = Number(ps.elapsed);
+        clean.puzzleStates[p.id] = { marks: cleanMarks, elapsed: Number.isFinite(elapsed) && elapsed >= 0 ? Math.min(Math.floor(elapsed), 8640000) : 0 };
+      }
+    }
+    return clean;
+  }
+
+  function importSaveCode(code) {
+    const trimmed = String(code || '').trim();
+    if (!trimmed.startsWith('CL1-')) throw new Error('這不是有效的 Cat Logic 存檔碼');
+    const data = JSON.parse(decodeBase64Url(trimmed.slice(4)));
+    const imported = sanitizeImportedState(data);
+    state = imported;
+    history = [];
+    winShownFor = null;
+    dragState = null;
+    sessionStartedAt = Date.now();
+    saveState();
+    renderAll();
+  }
+
+  function setSaveStatus(message, isError = false) {
+    els.saveStatus.textContent = message;
+    els.saveStatus.classList.toggle('error', Boolean(isError));
+  }
+
+  function currentPuzzle() { return puzzles[state.current]; }
+
+  function getPuzzleState() {
+    const p = currentPuzzle();
+    if (!state.puzzleStates[p.id]) {
+      state.puzzleStates[p.id] = { marks: blankMarks(p.size), elapsed: 0 };
+    }
+    const ps = state.puzzleStates[p.id];
+    if (!Array.isArray(ps.marks) || ps.marks.length !== p.size) ps.marks = blankMarks(p.size);
+    return ps;
+  }
+
+  function cloneMarks(marks) { return marks.map(row => row.slice()); }
+
+  function formatTime(totalSeconds) {
+    totalSeconds = Math.max(0, Math.floor(totalSeconds));
+    const min = Math.floor(totalSeconds / 60);
+    const sec = totalSeconds % 60;
+    return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  }
+
+  function currentElapsed() {
+    const ps = getPuzzleState();
+    return (ps.elapsed || 0) + Math.floor((Date.now() - sessionStartedAt) / 1000);
+  }
+
+  function commitElapsed() {
+    const ps = getPuzzleState();
+    ps.elapsed = currentElapsed();
+    sessionStartedAt = Date.now();
+    saveState();
+  }
+
+  function startTimer() {
+    clearInterval(timerHandle);
+    sessionStartedAt = Date.now();
+    els.timer.textContent = formatTime(currentElapsed());
+    timerHandle = setInterval(() => {
+      els.timer.textContent = formatTime(currentElapsed());
+    }, 1000);
+  }
+
+  function setTool(next) {
+    const changed = tool !== next;
+    tool = next;
+    if (changed) playSound('tool');
+    els.xTool.classList.toggle('active', tool === 'x');
+    els.catTool.classList.toggle('active', tool === 'cat');
+    els.xTool.setAttribute('aria-pressed', tool === 'x' ? 'true' : 'false');
+    els.catTool.setAttribute('aria-pressed', tool === 'cat' ? 'true' : 'false');
+  }
+
+  function regionBoundary(p, r, c, dr, dc) {
+    const rr = r + dr, cc = c + dc;
+    if (rr < 0 || rr >= p.size || cc < 0 || cc >= p.size) return false;
+    return p.regions[r][c] !== p.regions[rr][cc];
+  }
+
+  function renderBoard() {
+    const p = currentPuzzle();
+    const ps = getPuzzleState();
+    const check = window.CatLogicSolver.validateCats(p, ps.marks);
+    els.board.innerHTML = '';
+    els.board.dataset.size = String(p.size);
+    els.board.style.gridTemplateColumns = `repeat(${p.size}, minmax(0, 1fr))`;
+    els.board.style.gridTemplateRows = `repeat(${p.size}, minmax(0, 1fr))`;
+
+    for (let r = 0; r < p.size; r++) {
+      for (let c = 0; c < p.size; c++) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = `cell region-${p.regions[r][c] % 8}`;
+        if (c === p.size - 1) cell.classList.add('edge-right');
+        else if (regionBoundary(p, r, c, 0, 1)) cell.classList.add('region-right');
+        if (r === p.size - 1) cell.classList.add('edge-bottom');
+        else if (regionBoundary(p, r, c, 1, 0)) cell.classList.add('region-bottom');
+        if (check.conflicts.has(`${r},${c}`)) cell.classList.add('conflict');
+        cell.dataset.row = r;
+        cell.dataset.col = c;
+        cell.setAttribute('role', 'gridcell');
+        cell.setAttribute('aria-label', `第 ${r + 1} 列第 ${c + 1} 欄`);
+        const mark = ps.marks[r][c];
+        if (mark === 'cat') cell.innerHTML = '<span class="cat" aria-hidden="true">🐱</span>';
+        else if (mark === 'x') cell.innerHTML = '<span class="mark-x" aria-hidden="true">×</span>';
+        els.board.appendChild(cell);
+      }
+    }
+
+    els.undoBtn.disabled = history.length === 0;
+    if (check.conflicts.size) {
+      els.message.textContent = '有貓咪互相衝突：檢查同列、同欄、同色區域或斜角相鄰。';
+      els.message.classList.add('error');
+    } else {
+      els.message.textContent = '每列、每欄、每個色塊都要有一隻貓；貓咪不能斜角相鄰。';
+      els.message.classList.remove('error');
+    }
+
+    if (check.solved) completePuzzle();
+  }
+
+  function isUnlocked(index) {
+    if (index < 0 || index >= puzzles.length) return false;
+    if (index === 0) return true;
+    const p = puzzles[index];
+    const prev = puzzles[index - 1];
+    return Boolean(state.completed[p.id] || state.completed[prev.id]);
+  }
+
+  function renderHeader() {
+    const p = currentPuzzle();
+    els.puzzleLabel.textContent = `#${p.id} / ${puzzles.length}`;
+    els.difficultyLabel.textContent = p.difficulty;
+    els.difficultyLabel.title = `${p.size}×${p.size}；難度分數 ${p.difficultyScore}；直接推得 ${p.difficultyDetail.basicPlaced} 格；推理深度 ${p.difficultyDetail.branchDepth}`;
+
+    const nextIndex = state.current + 1;
+    if (nextIndex >= puzzles.length) {
+      els.nextBtn.textContent = '選擇關卡';
+      els.nextBtn.disabled = false;
+    } else if (isUnlocked(nextIndex)) {
+      els.nextBtn.textContent = '下一題 →';
+      els.nextBtn.disabled = false;
+    } else {
+      els.nextBtn.textContent = '破解後解鎖';
+      els.nextBtn.disabled = true;
+    }
+    updateProgress();
+  }
+
+  function updateProgress() {
+    const completeCount = Object.keys(state.completed).filter(id => state.completed[id]).length;
+    els.progressText.textContent = `已完成 ${completeCount} / ${puzzles.length}`;
+    els.progressBar.style.width = `${(completeCount / puzzles.length) * 100}%`;
+  }
+
+  function pushHistory() { history.push(cloneMarks(getPuzzleState().marks)); }
+
+  function setCellMark(r, c, value) {
+    const ps = getPuzzleState();
+    if (ps.marks[r][c] === value) return false;
+    ps.marks[r][c] = value;
+    saveState();
+    if (value === 'cat') playSound('cat');
+    else if (value === 'x') playSound('x');
+    else playSound('erase');
+    renderBoard();
+    return true;
+  }
+
+  function beginDrag(cell, pointerId) {
+    if (!cell) return;
+    const r = Number(cell.dataset.row);
+    const c = Number(cell.dataset.col);
+    const ps = getPuzzleState();
+
+    pushHistory();
+    const paintValue = ps.marks[r][c] === tool ? '' : tool;
+    dragState = {
+      pointerId,
+      paintValue,
+      visited: new Set(),
+      changed: false,
+    };
+    paintDragCell(r, c);
+  }
+
+  function paintDragCell(r, c) {
+    if (!dragState) return;
+    const key = `${r},${c}`;
+    if (dragState.visited.has(key)) return;
+    dragState.visited.add(key);
+    if (setCellMark(r, c, dragState.paintValue)) dragState.changed = true;
+  }
+
+  function finishDrag() {
+    if (!dragState) return;
+    if (!dragState.changed && history.length) history.pop();
+    dragState = null;
+    els.undoBtn.disabled = history.length === 0;
+  }
+
+  function undo() {
+    if (!history.length) return;
+    getPuzzleState().marks = history.pop();
+    saveState();
+    renderBoard();
+  }
+
+  function resetPuzzle() {
+    if (!confirm('要清除這一題目前的所有標記嗎？')) return;
+    const p = currentPuzzle();
+    state.puzzleStates[p.id] = { marks: blankMarks(p.size), elapsed: 0 };
+    history = [];
+    winShownFor = null;
+    sessionStartedAt = Date.now();
+    saveState();
+    renderAll();
+  }
+
+  function completePuzzle() {
+    const p = currentPuzzle();
+    commitElapsed();
+    const elapsed = getPuzzleState().elapsed;
+    const firstClear = !state.completed[p.id];
+    state.completed[p.id] = true;
+    if (!state.bestTimes[p.id] || elapsed < state.bestTimes[p.id]) state.bestTimes[p.id] = elapsed;
+    saveState();
+    updateProgress();
+    renderHeader();
+    renderLevelGrid();
+
+    if (winShownFor === p.id) return;
+    winShownFor = p.id;
+    playSound('win');
+    const best = state.bestTimes[p.id];
+    const isLast = state.current >= puzzles.length - 1;
+    els.winText.textContent = firstClear
+      ? (isLast
+          ? `第 ${p.id} 題完成，時間 ${formatTime(elapsed)}。你已破解最後一關！`
+          : `第 ${p.id} 題完成，時間 ${formatTime(elapsed)}。下一關已解鎖！`)
+      : `第 ${p.id} 題再次完成，時間 ${formatTime(elapsed)}；最佳 ${formatTime(best)}。`;
+    els.winNextBtn.textContent = isLast ? '查看所有關卡' : '挑戰下一關 →';
+
+    // Winning can happen during pointerdown. Opening the dialog synchronously lets the
+    // same finger-up/click accidentally hit the dialog button on touch devices.
+    // Defer it until the current gesture has fully ended, and briefly guard actions.
+    [els.winNextBtn, els.winReplayBtn, els.winLevelsBtn].forEach(btn => btn.disabled = true);
+    window.setTimeout(() => {
+      if (winShownFor !== p.id) return;
+      if (typeof els.winDialog.showModal === 'function' && !els.winDialog.open) els.winDialog.showModal();
+      window.setTimeout(() => {
+        [els.winNextBtn, els.winReplayBtn, els.winLevelsBtn].forEach(btn => btn.disabled = false);
+        els.winNextBtn.focus({ preventScroll: true });
+      }, 350);
+    }, 120);
+  }
+
+  function goToPuzzle(index, replayCompleted = false) {
+    if (!isUnlocked(index)) return;
+    commitElapsed();
+    const target = puzzles[index];
+    state.current = index;
+    if (replayCompleted && state.completed[target.id]) {
+      state.puzzleStates[target.id] = { marks: blankMarks(target.size), elapsed: 0 };
+    }
+    history = [];
+    winShownFor = null;
+    sessionStartedAt = Date.now();
+    saveState();
+    renderAll();
+  }
+
+  function goNext() {
+    const nextIndex = state.current + 1;
+    if (nextIndex >= puzzles.length) {
+      renderLevelGrid();
+      els.levelDialog.showModal();
+      return;
+    }
+    if (isUnlocked(nextIndex)) goToPuzzle(nextIndex, Boolean(state.completed[puzzles[nextIndex].id]));
+  }
+
+  function renderLevelGrid() {
+    els.levelGrid.innerHTML = '';
+    let lastSection = '';
+    puzzles.forEach((p, index) => {
+      const section = p.size === 6 ? '6×6 關卡' : `8×8 ${p.tier}`;
+      if (section !== lastSection) {
+        const heading = document.createElement('div');
+        heading.className = 'level-section';
+        heading.textContent = section;
+        els.levelGrid.appendChild(heading);
+        lastSection = section;
+      }
+      const completed = Boolean(state.completed[p.id]);
+      const unlocked = isUnlocked(index);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'level-choice';
+      if (completed) btn.classList.add('completed');
+      if (index === state.current) btn.classList.add('current');
+      if (!unlocked) btn.classList.add('locked');
+      btn.disabled = !unlocked;
+      btn.innerHTML = `<span>${p.id}</span><span class="level-status">${completed ? '✓' : (unlocked ? '•' : '🔒')}</span><span class="level-diff">${p.difficulty}</span>`;
+      btn.setAttribute('aria-label', completed ? `第 ${p.id} 關，已破解，可重玩` : (unlocked ? `第 ${p.id} 關，可挑戰` : `第 ${p.id} 關，尚未解鎖`));
+      if (unlocked) {
+        btn.addEventListener('click', () => {
+          els.levelDialog.close();
+          goToPuzzle(index, completed);
+        });
+      }
+      els.levelGrid.appendChild(btn);
+    });
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderBoard();
+    renderLevelGrid();
+    startTimer();
+  }
+
+  els.board.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    const cell = e.target.closest('.cell');
+    if (!cell) return;
+    e.preventDefault();
+    els.board.setPointerCapture?.(e.pointerId);
+    beginDrag(cell, e.pointerId);
+  });
+
+  els.board.addEventListener('pointermove', (e) => {
+    if (!dragState || dragState.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    const cell = hit?.closest?.('.cell');
+    if (!cell || !els.board.contains(cell)) return;
+    paintDragCell(Number(cell.dataset.row), Number(cell.dataset.col));
+  });
+
+  els.board.addEventListener('pointerup', (e) => {
+    if (!dragState || dragState.pointerId !== e.pointerId) return;
+    finishDrag();
+  });
+
+  els.board.addEventListener('pointercancel', (e) => {
+    if (!dragState || dragState.pointerId !== e.pointerId) return;
+    finishDrag();
+  });
+
+  els.board.addEventListener('lostpointercapture', () => finishDrag());
+  els.xTool.addEventListener('click', () => setTool('x'));
+  els.catTool.addEventListener('click', () => setTool('cat'));
+  els.undoBtn.addEventListener('click', undo);
+  els.resetBtn.addEventListener('click', resetPuzzle);
+  els.nextBtn.addEventListener('click', goNext);
+  // The victory dialog is intentionally persistent: it closes only after the player chooses an action.
+  els.winDialog.addEventListener('cancel', (e) => e.preventDefault());
+  els.winNextBtn.addEventListener('click', () => { els.winDialog.close(); goNext(); });
+  els.winReplayBtn.addEventListener('click', () => {
+    const index = state.current;
+    els.winDialog.close();
+    goToPuzzle(index, true);
+  });
+  els.winLevelsBtn.addEventListener('click', () => {
+    els.winDialog.close();
+    renderLevelGrid();
+    els.levelDialog.showModal();
+  });
+  els.levelBtn.addEventListener('click', () => { renderLevelGrid(); els.levelDialog.showModal(); });
+  els.saveBtn.addEventListener('click', () => {
+    els.exportCode.value = '';
+    els.importCode.value = '';
+    setSaveStatus('');
+    els.saveDialog.showModal();
+  });
+  els.exportBtn.addEventListener('click', () => {
+    try {
+      els.exportCode.value = makeSaveCode();
+      setSaveStatus('存檔碼已產生。');
+      els.exportCode.focus();
+      els.exportCode.select();
+    } catch (err) {
+      setSaveStatus('產生失敗：' + (err?.message || '未知錯誤'), true);
+    }
+  });
+  els.copySaveBtn.addEventListener('click', async () => {
+    if (!els.exportCode.value) els.exportCode.value = makeSaveCode();
+    try {
+      await navigator.clipboard.writeText(els.exportCode.value);
+      setSaveStatus('已複製到剪貼簿。');
+    } catch {
+      els.exportCode.focus();
+      els.exportCode.select();
+      setSaveStatus('無法自動複製，存檔碼已全選，請手動複製。');
+    }
+  });
+  els.importBtn.addEventListener('click', () => {
+    if (!els.importCode.value.trim()) { setSaveStatus('請先貼上存檔碼。', true); return; }
+    if (!confirm('匯入會取代這個瀏覽器目前的 Cat Logic 進度。確定要繼續嗎？')) return;
+    try {
+      importSaveCode(els.importCode.value);
+      els.saveDialog.close();
+      els.message.textContent = `存檔匯入成功，目前是第 ${currentPuzzle().id} 關。`;
+      els.message.classList.remove('error');
+      playSound('tool');
+    } catch (err) {
+      setSaveStatus('匯入失敗：' + (err?.message || '存檔碼內容錯誤'), true);
+    }
+  });
+  els.soundBtn.addEventListener('click', toggleSound);
+  els.infoBtn.addEventListener('click', () => els.infoDialog.showModal());
+  document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+    btn.addEventListener('click', () => document.getElementById(btn.dataset.closeDialog).close());
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+    if (e.key === '1') setTool('x');
+    if (e.key === '2') setTool('cat');
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') commitElapsed();
+    else sessionStartedAt = Date.now();
+  });
+  window.addEventListener('beforeunload', commitElapsed);
+
+
+  // Development sanity check: all published puzzles must have exactly one solution.
+  const invalidPuzzles = puzzles.filter(p => window.CatLogicSolver.countSolutions(p, 2) !== 1);
+  if (invalidPuzzles.length) console.error('Non-unique puzzles detected:', invalidPuzzles);
+  console.table(puzzles.map(p => ({
+    id: p.id,
+    difficulty: p.difficulty,
+    score: p.difficultyScore,
+    directPlacements: p.difficultyDetail.basicPlaced,
+    branchDepth: p.difficultyDetail.branchDepth,
+    searchNodes: p.difficultyDetail.searchNodes
+  })));
+  console.info(`Cat Logic loaded ${puzzles.length} uniquely-solvable puzzles: 20 × 6×6 and 30 × 8×8.`);
+  updateSoundButton();
+  renderAll();
+})();
+
+  </script>
+</body>
+</html>
