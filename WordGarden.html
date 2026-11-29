@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vv2MlEmZ2KohFK7n87Bz13lvX9biu24BdmFqjRAMHBo='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qb4U+2pEYm4ZCQj+4Y++t7eHy4tCDh693B5mY2dgLT8='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>字芽花園 Word Sprouts</title>
 <!-- ===== 可編輯資料 1：英文單字（空白或換行分隔，小寫英文字母） =====
@@ -9868,11 +9868,16 @@ function openSettings() {
   };
   $('rowDifficulty').querySelectorAll('button[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{
     const d=b.dataset.difficulty;
-    if(!validDifficulty(d))return;
+    if(!validDifficulty(d) || SAVE.difficulty===d)return;
     SAVE.difficulty=d;
     const saved=persist();
-    openSettings();
-    $('difficultyMsg').textContent=saved?'已設定為「'+DIFFICULTIES[d].name+'」。':'已切換為「'+DIFFICULTIES[d].name+'」，但無法永久儲存；本次遊玩仍會生效。';
+    // The map is rendered from SAVE's active-difficulty accessors. Rebuild it
+    // immediately after selection; otherwise the old map remains visible until reload.
+    closeModal();
+    renderMap();
+    toast(saved
+      ? `已切換至「${DIFFICULTIES[d].name}」，已載入該難度的進度。`
+      : `已切換至「${DIFFICULTIES[d].name}」，但儲存失敗；請到設定重試儲存。`, 2600);
   }));
   $('rowSound').querySelector('button').onclick = () => { SAVE.sound = !SAVE.sound; persist(); openSettings(); if (SAVE.sound) sfx.tap(2); };
   $('rowSpeak').querySelector('button').onclick = () => { SAVE.speak = !SAVE.speak; persist(); openSettings(); };
