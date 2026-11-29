@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JA6lFBer6dPWQ7FqTp9DYs99qh6bnWFKI0e3vvaKmHY='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BYRJJyXNfcBu6M43qFvHl690Xbyv+3hu23rYIm2r2As='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>字芽花園 Word Sprouts</title>
 <!-- ===== 可編輯資料 1：英文單字（空白或換行分隔，小寫英文字母） =====
@@ -8428,6 +8428,28 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
 .spIcons{position:relative;height:58px;margin:0 4px}
 .spIcons div{position:absolute;top:0;transform:translateX(-80%);text-align:center;font-size:12px;font-weight:700;color:#a07a00;cursor:pointer}
 .spIcons canvas{width:40px;height:40px;display:block}
+.arenaCard{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#ffe9a8,#ffd1e0);border-radius:22px;margin:10px 0 4px;padding:14px 16px;box-shadow:0 4px 0 rgba(0,0,0,.12)}
+.arenaCard.locked{background:rgba(255,255,255,.5);box-shadow:none}
+.arenaCard .ic{font-size:42px;line-height:1}
+.arenaCard .tx{flex:1;font-size:15px;line-height:1.35}
+.arenaCard .tx b{font-size:22px}
+.arenaCard .col{display:flex;flex-direction:column;gap:6px}
+#gNext{height:36px;margin:0 16px;display:none;align-items:center;gap:5px;font-size:15px;font-weight:600}
+#gNext.on{display:flex}
+#gNext .t{background:#fff;border-radius:8px;min-width:28px;height:28px;padding:0 4px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+#gNext .t.gold{background:linear-gradient(#fff1b3,#ffc83d)}
+#gNext .t.later{opacity:.55}
+#gNext .t.weed{background:#7a5a40}
+#gNext .sep{opacity:.35;margin:0 3px}
+.lb{background:#fff;border-radius:14px;padding:4px 10px;text-align:left}
+.lb .e{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed #eee3c8}
+.lb .e:last-child{border:0}
+.lb .e.me{background:#fff1f6;border-radius:10px;padding-left:6px;padding-right:6px}
+.lb .rk{width:30px;text-align:center;font-weight:700;font-size:20px}
+.lb .sc{font-size:22px;font-weight:700;min-width:70px}
+.lb .cp{display:flex;gap:2px}
+.lb .cp canvas{width:32px;height:32px}
+.lb .dt{flex:1;font-size:13px;line-height:1.35;opacity:.75}
 .mapBar{display:flex;gap:12px;padding:10px 18px 22px}
 .mapBar .btn{flex:1;font-size:21px;padding:14px 0}
 .bookTabs{display:flex;gap:8px;padding:4px 18px 8px}
@@ -8528,7 +8550,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
       <button class="btn sm" id="btnHelp2">❓</button>
       <div class="scoreBox"><div id="gScore">0</div><div class="lbl">預估總分</div></div>
     </div>
-    <div class="starBar"><div id="starFill"></div><span class="mk" id="mk1">★</span><span class="mk" id="mk2">★</span><span class="mk" id="mk3">★</span></div>
+    <div class="starBar" id="starBar"><div id="starFill"></div><span class="mk" id="mk1">★</span><span class="mk" id="mk2">★</span><span class="mk" id="mk3">★</span></div>
+    <div id="gNext"></div>
     <div class="wordBar" id="wordBar"><div id="gWord"></div><div id="gMsg"></div></div>
     <div class="boardWrap"><canvas id="board"></canvas></div>
     <div class="info"><div id="gComps"></div><div id="gStats"></div><div id="gWords"></div></div>
@@ -8856,6 +8879,123 @@ function findWords(G, limit = 1) {
   res.sort((a, b) => b.pts - a.pts);
   return res.slice(0, limit);
 }
+
+// =====================================================================
+//  Arena — endless mode: used letters vanish, columns fall, 3–5 new tiles drop
+// =====================================================================
+const ARENA = Object.freeze({ cols: 7, rows: 8, startRows: 5, slots: 3, top: 10, waveLen: 8, clearLen: 5 });
+// Percentage sprites are weaker in the arena so the leaderboard is not one fixed team.
+const ARENA_SPR = { sprig: 5, rainbow: 10, aurora: 15 };
+const ARENA_DESC = {
+  sprig: '總分 +5%', rainbow: '總分 +10%', aurora: '總分 +15%',
+  puff: '預告區多看一批字母', rosie: '連擊加成 ×1.5', peony: '4 個字母的單字也能延續連擊',
+  clover: '金色字母出現機率加倍',
+};
+const ARENA_WEED = w => Math.min(1.6, 0.2 * (w - 2));     // expected weeds per batch at wave w
+const arenaDesc = sp => ARENA_DESC[sp.id] || sp.desc;
+const arenaUnlocked = stars => stars.every(s => s > 0);
+const arenaWave = G => Math.floor(G.rounds / ARENA.waveLen);          // 0-based
+const arenaLi = G => Math.min(14, 3 + arenaWave(G) * 2);               // letter profile grows harder each wave
+const arenaFresh = G => Math.max(2, 6 - arenaWave(G)) + Math.floor(Math.random() * 3) + (hasC(G, 'dewy') ? 2 : 0);
+function arenaBatch(G) {
+  const w = arenaWave(G), li = arenaLi(G);
+  const n = 3 + (Math.random() < Math.min(0.9, 0.3 + 0.1 * w) ? 1 : 0) + (Math.random() < Math.min(0.8, 0.1 + 0.1 * w) ? 1 : 0);
+  const a = Array.from({ length: n }, () => randLetter(li));
+  if (!a.some(ch => VOW.has(ch))) a[Math.floor(Math.random() * n)] = choose(GROUP_BAGS[0]);
+  const gp = hasC(G, 'clover') ? 0.08 : 0.04;
+  const out = a.map(ch => ({ ch, gold: Math.random() < gp, weed: false }));
+  // from wave 4 on, weeds start falling in with the letters (still 3–5 tiles per batch)
+  const weeds = w < 3 ? 0 : Math.min(2, Math.floor(ARENA_WEED(w) + Math.random()));
+  for (let k = 0; k < weeds; k++) { const t = choose(out.filter(t => !t.weed && !VOW.has(t.ch))); if (t) Object.assign(t, { weed: true, gold: false }); }
+  return out;
+}
+function newArena(comps) {
+  const { cols, rows, startRows } = ARENA;
+  const G = { arena: true, li: -1, cfg: { cols, rows, area: 2, slots: ARENA.slots }, comps: comps.slice(), cells: [], words: [], wordPts: 0,
+    turn: 0, rounds: 0, skips: 0, combo: 0, maxCombo: 0, saves: hasC({ comps }, 'frosty') ? 3 : 0, ended: false, overflow: false, next: [] };
+  for (let i = 0; i < cols * rows; i++) G.cells.push({ i, r: Math.floor(i / cols), c: i % cols, type: 'E', ch: 'a', gold: false, fresh: 0, anim: 1, wAnim: 1, fall: 0 });
+  const start = G.cells.filter(c => c.r >= rows - startRows), op = openingLetters(start.length, arenaLi(G));
+  start.forEach((c, k) => { c.type = 'L'; c.ch = op.letters[k]; c.fresh = arenaFresh(G); c.fall = rows; c.gold = Math.random() < 0.04; });
+  G.next = [arenaBatch(G), arenaBatch(G)];
+  return G;
+}
+function arenaGravity(G) {
+  const { cols, rows } = ARENA;
+  for (let c = 0; c < cols; c++) {
+    const stack = [];
+    for (let r = rows - 1; r >= 0; r--) { const x = G.cells[r * cols + c]; if (x.type !== 'E') stack.push({ ...x, from: r }); }
+    for (let r = rows - 1, k = 0; r >= 0; r--, k++) {
+      const x = G.cells[r * cols + c], s = stack[k];
+      if (s) Object.assign(x, { type: s.type, ch: s.ch, gold: s.gold, fresh: s.fresh, anim: s.anim, wAnim: s.wAnim, fall: s.fall + (r - s.from) });
+      else Object.assign(x, { type: 'E', gold: false, fresh: 0, fall: 0 });
+    }
+  }
+}
+// drop the next batch into random non-full columns; returns false when the board overflows
+function arenaDrop(G) {
+  const { cols, rows } = ARENA, batch = G.next.shift(), dropped = [];
+  G.next.push(arenaBatch(G));
+  for (const t of batch) {
+    const open = [];
+    for (let c = 0; c < cols; c++) if (G.cells[c].type === 'E') open.push(c);
+    if (!open.length) { G.overflow = true; G.ended = true; return dropped; }
+    const c = choose(open);
+    let r = rows - 1; while (G.cells[r * cols + c].type !== 'E') r--;
+    Object.assign(G.cells[r * cols + c], t.weed ? { type: 'W', ch: t.ch, gold: false, fresh: 0, anim: 1, wAnim: 1, fall: r + 1.5 }
+      : { type: 'L', ch: t.ch, gold: t.gold, fresh: arenaFresh(G), anim: 1, wAnim: 1, fall: r + 1.5 });
+    dropped.push(r * cols + c);
+  }
+  return dropped;
+}
+function arenaAge(G) {
+  const wilted = [], saved = [];
+  for (const c of G.cells) {
+    if (c.type !== 'L') continue;
+    if (--c.fresh <= 0) {
+      if (G.saves > 0) { G.saves--; c.fresh = 1; saved.push(c.i); }
+      else { c.type = 'W'; c.wAnim = 0; wilted.push(c.i); }
+    }
+  }
+  return { wilted, saved };
+}
+function arenaSubmit(G, sel) {
+  const tiles = sel.map(i => G.cells[i]), word = tiles.map(t => t.ch).join('');
+  if (word.length < 3) return { ok: false, reason: '至少要 3 個字母' };
+  if (!isWord(word)) return { ok: false, reason: '字典裡找不到 ' + word.toUpperCase() };
+  const base = scoreWord(G, tiles, word);
+  if (word.length >= (hasC(G, 'peony') ? 4 : 5)) G.combo = Math.min(10, G.combo + 1); else G.combo = 0;
+  G.maxCombo = Math.max(G.maxCombo, G.combo);
+  const pts = Math.round(base * (1 + G.combo * (hasC(G, 'rosie') ? 0.15 : 0.1)));
+  G.words.push({ w: word, pts }); G.wordPts += pts; G.turn++; G.rounds++;
+  const used = new Set(sel), cleared = [];
+  // only long words clear the weeds next to them; short words let weeds pile up
+  if (word.length >= ARENA.clearLen) for (const i of sel) for (const nb of neighbors(G, i)) if (G.cells[nb].type === 'W' && !used.has(nb)) { G.cells[nb].type = 'E'; cleared.push(nb); }
+  for (const t of tiles) t.type = 'E';
+  const { wilted, saved } = arenaAge(G);
+  if (hasC(G, 'lotus') && G.turn % 4 === 0) G.cells.forEach(c => { if (c.type === 'L') c.fresh++; });
+  let restored = false;
+  if (hasC(G, 'shroom') && word.length >= 5) {
+    const ws = G.cells.filter(c => c.type === 'W');
+    if (ws.length) { const c = choose(ws); c.type = 'L'; c.ch = randLetter(arenaLi(G)); c.fresh = 3; c.anim = 0; restored = true; }
+  }
+  arenaGravity(G);
+  const dropped = arenaDrop(G);
+  return { ok: true, word, pts, base, combo: G.combo, cleared, wilted, saved, restored, dropped, overflow: G.overflow };
+}
+// no word possible / wanted: letters age and a new batch falls anyway
+function arenaSkip(G) {
+  G.combo = 0; G.rounds++; G.skips++;
+  const { wilted, saved } = arenaAge(G);
+  arenaGravity(G);
+  const dropped = arenaDrop(G);
+  return { wilted, saved, dropped, overflow: G.overflow };
+}
+function arenaBreakdown(G) {
+  const top = G.words.reduce((m, w) => Math.max(m, w.pts), 0);
+  const bambi = hasC(G, 'bambi') ? top : 0;
+  const spr = G.comps.reduce((a, id) => a + (ARENA_SPR[id] || 0), 0);
+  return { wordPts: G.wordPts, bambi, bloom: 0, spr, total: Math.round((G.wordPts + bambi) * (1 + spr / 100)) };
+}
 //#CORE-END
 
 // =====================================================================
@@ -8917,7 +9057,22 @@ const integer = (x,min,max) => Number.isSafeInteger(x) && x >= min && x <= max;
 const record = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const ids = a => Array.isArray(a) && a.length <= SPRITES.length && a.every(x => typeof x === 'string' && own(SPRITE,x)) && new Set(a).size === a.length;
 const emptyModeBest = () => Array.from({length:LEVEL_COUNT},()=>[0,0,0]);
-const defaultSave = () => ({difficulty:'easy',modeBest:emptyModeBest(),stars:Array(LEVEL_COUNT).fill(0),best:Array(LEVEL_COUNT).fill(0),sprites:['sprig'],book:Object.create(null),sound:true,speak:true,lastComps:['sprig'],seenHelp:false});
+const defaultSave = () => ({difficulty:'easy',modeBest:emptyModeBest(),stars:Array(LEVEL_COUNT).fill(0),best:Array(LEVEL_COUNT).fill(0),sprites:['sprig'],book:Object.create(null),sound:true,speak:true,lastComps:['sprig'],seenHelp:false,arena:[],arenaComps:['sprig']});
+// Arena leaderboard entry: {score,date,comps,words,wave,best:{w,pts}|null,longest:string|null}
+function sanitizeArena(list, stars, sprites) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list) || list.length > ARENA.top) throw Error('競技場紀錄格式不正確');
+  if (list.length && !arenaUnlocked(stars)) throw Error('競技場尚未解鎖');
+  const wordOk = w => typeof w === 'string' && /^[a-z]{3,98}$/.test(w) && isWord(w);
+  const out = list.map(e => {
+    if (!record(e) || !integer(e.score, 0, 1e8) || !integer(e.date, 0, 8640000000000000) || !integer(e.words, 0, 1e6) || !integer(e.wave, 1, 1e6)
+      || !ids(e.comps) || e.comps.length > ARENA.slots || e.comps.some(id => !sprites.includes(id))
+      || !(e.best === null || (record(e.best) && wordOk(e.best.w) && integer(e.best.pts, 1, 1e6)))
+      || !(e.longest === null || wordOk(e.longest))) throw Error('競技場紀錄不正確');
+    return { score: e.score, date: e.date, comps: e.comps.slice(), words: e.words, wave: e.wave, best: e.best && { w: e.best.w, pts: e.best.pts }, longest: e.longest };
+  });
+  return out.sort((a, b) => b.score - a.score || a.date - b.date);
+}
 const STAR_SPRITES = SPRITES.filter(s => s.stars);
 function sanitizeSave(s, version=1) {
   const arr = (a,max) => Array.isArray(a) && a.length === LEVEL_COUNT && a.every(x => integer(x,0,max));
@@ -8943,7 +9098,9 @@ function sanitizeSave(s, version=1) {
   }
   for (const k of ['sound','speak','seenHelp']) if (s[k]!==undefined && typeof s[k]!=='boolean') throw Error('設定格式不正確');
   if (s.lastComps!==undefined && (!ids(s.lastComps) || s.lastComps.length>3 || s.lastComps.some(id=>!sprites.includes(id)))) throw Error('同行精靈不正確');
-  return {difficulty,modeBest:modeBest.map(a=>a.slice()),stars:s.stars.slice(),best:s.best.slice(),sprites,book,sound:s.sound!==false,speak:s.speak!==false,seenHelp:s.seenHelp===true,lastComps:s.lastComps===undefined?['sprig']:s.lastComps.slice()};
+  if (s.arenaComps!==undefined && (!ids(s.arenaComps) || s.arenaComps.length>ARENA.slots || s.arenaComps.some(id=>!sprites.includes(id)))) throw Error('競技場同行精靈不正確');
+  const arena=sanitizeArena(s.arena,s.stars,sprites);
+  return {difficulty,modeBest:modeBest.map(a=>a.slice()),stars:s.stars.slice(),best:s.best.slice(),sprites,book,sound:s.sound!==false,speak:s.speak!==false,seenHelp:s.seenHelp===true,lastComps:s.lastComps===undefined?['sprig']:s.lastComps.slice(),arena,arenaComps:s.arenaComps===undefined?['sprig']:s.arenaComps.slice()};
 }
 function sanitizeRun(r,s,version=1) {
   if (r===null) return null;
@@ -9071,7 +9228,7 @@ function grantStarSprites(){const got=[];for(const sp of STAR_SPRITES) if(totalS
 function addToBook(word){const l=lemmaOf(word),base=l?l.base:word,e=SAVE.book[base]; SAVE.book[base]=[Math.min(MAX_COUNT,(e?e[0]:0)+1),Date.now()];return !e;}
 let hints=3;
 function runData(){return {li:G.li,difficulty:G.cfg.difficulty,comps:G.comps,words:G.words,wordPts:G.wordPts,turn:G.turn,saves:G.saves,hints,cells:G.cells.map(c=>[c.type,c.ch,c.fresh,c.gold?1:0])};}
-function saveRun(){if(!G||G.ended)return false;storedRun=JSON.parse(JSON.stringify(runData()));return commit();}
+function saveRun(){if(G&&G.arena)return true; /* arena games are not resumable */ if(!G||G.ended)return false;storedRun=JSON.parse(JSON.stringify(runData()));return commit();}
 function clearRun(){storedRun=null;return commit();}
 function loadRun(){return storedRun;}
 function restoreGame(r){const cfg=levelCfg(r.li,r.difficulty);const g={li:r.li,cfg,comps:r.comps.slice(),cells:[],words:r.words.map(w=>({...w})),wordPts:r.wordPts,turn:r.turn,saves:r.saves,ended:false};r.cells.forEach(([type,ch,fresh,gold],i)=>g.cells.push({i,r:Math.floor(i/cfg.cols),c:i%cfg.cols,type,ch,fresh,gold:!!gold,anim:1,wAnim:1}));return g;}
@@ -9306,7 +9463,7 @@ function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function modal(html) { $('modal').innerHTML = html; $('overlay').classList.add('on'); }
 function closeModal() { $('overlay').classList.remove('on'); }
 $('dismissStorage').addEventListener('click',dismissStorageWarning);
-$('modal').addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b)return;switch(b.dataset.action){case 'close':closeModal();break;case 'drop':{const ok=clearRun();if(G)G.ended=true;closeModal();renderMap();if(!ok)toast('已放棄本次暫存；原本磁碟存檔可能仍存在。');break;}case 'export':if(G&&!G.ended)saveRun();openData();break;case 'save-exit':{const ok=saveRun();closeModal();renderMap();if(!ok)toast('已暫存於本頁，關閉前請匯出備份。',3500);break;}case 'abandon':{const ok=clearRun();G.ended=true;closeModal();renderMap();if(!ok)toast('已放棄本次暫存；原本磁碟存檔可能仍存在。');break;}}});
+$('modal').addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b)return;switch(b.dataset.action){case 'close':closeModal();break;case 'drop':{const ok=clearRun();if(G)G.ended=true;closeModal();renderMap();if(!ok)toast('已放棄本次暫存；原本磁碟存檔可能仍存在。');break;}case 'export':if(G&&!G.ended)saveRun();openData();break;case 'save-exit':{const ok=saveRun();closeModal();renderMap();if(!ok)toast('已暫存於本頁，關閉前請匯出備份。',3500);break;}case 'abandon':{const ok=clearRun();G.ended=true;closeModal();renderMap();if(!ok)toast('已放棄本次暫存；原本磁碟存檔可能仍存在。');break;}case 'arena-end':closeModal();G.ended=true;showArenaResult();break;case 'arena-quit':G.ended=true;closeModal();renderMap();break;}});
 
 // ---------- map ----------
 function renderMap() {
@@ -9336,6 +9493,19 @@ function renderMap() {
     sp.querySelector('.spIcons').appendChild(d);
   });
   box.appendChild(sp);
+  const arenaOpen = arenaUnlocked(SAVE.stars);
+  const ac = document.createElement('div'); ac.className = 'arenaCard' + (arenaOpen ? '' : ' locked');
+  if (arenaOpen) {
+    const top = SAVE.arena[0];
+    ac.innerHTML = `<div class="ic">🏟️</div><div class="tx"><b>競技場</b><br>字母會一直掉下來，看你能拼多久！<br>${top ? `最高紀錄 <b style="font-size:17px">${esc(top.score)}</b> 分` : '還沒有紀錄，來挑戰吧！'}</div>
+      <div class="col"><button class="btn sm green" id="arenaGo">挑戰</button><button class="btn sm" id="arenaLb">🏆 高分榜</button></div>`;
+    ac.querySelector('#arenaGo').onclick = () => openArenaPrep();
+    ac.querySelector('#arenaLb').onclick = () => openLeaderboard();
+  } else {
+    const done = SAVE.stars.filter(s => s > 0).length;
+    ac.innerHTML = `<div class="ic">🔒</div><div class="tx"><b>競技場</b><br>通過全部 ${LEVEL_COUNT} 關後開放（目前 ${done} / ${LEVEL_COUNT}）</div>`;
+  }
+  if (arenaOpen) box.appendChild(ac);
   AREAS.forEach((a, ai) => {
     const sec = document.createElement('div'); sec.className = 'area a' + ai;
     sec.innerHTML = `<div class="areaHead"><b>${a.name}</b><span>${a.en}</span></div>`;
@@ -9354,6 +9524,7 @@ function renderMap() {
     }
     box.appendChild(sec);
   });
+  if (!arenaOpen) box.appendChild(ac);
   show('scMap');
   const curNode = box.querySelector('.cur');
   if (curNode && !run) curNode.scrollIntoView({ block: 'center' });
@@ -9451,6 +9622,7 @@ const HELP = [
       <li><b>收成</b>：拼不出字或覺得夠了，就按「收成」結算；字母全部用完會自動收成。</li>
       <li><b>星星</b>：總分達到目標就拿到 ★，三個門檻寫在關卡說明頁。所有關卡的星星加起來集滿 10、20、30、40、45 顆，還會各得到一隻<b>星星精靈</b>，所以值得回去重玩拿 ★★★！</li>
       <li><b>📖 單字本</b>：拼過的單字都會收進單字本，可以看中文意思、聽發音。</li>
+      <li><b>🏟️ 競技場</b>：15 關都通過後開放。用掉的字母會消失、新字母從上面掉下來，放不下就結束。可以帶 3 隻精靈挑戰高分榜。</li>
       <li>進度每拼一個字都會自動存檔；💾 可以把存檔搬到別的裝置。</li>
       <li>拼出單字後會顯示中文意思並唸出來，按 🔊 可以再聽一次；⚙️ 可以關掉音效或自動發音。</li></ul>`,
   },
@@ -9547,7 +9719,7 @@ function resetProgress() {
   return true;
 }
 function openResetConfirm(){
-  modal(`<h2>重置遊戲進度？</h2><p>所有關卡、星星、最高分、精靈（芽芽除外）、單字本及未完成的遊戲都會清除。</p><p class="note">難度、音效、朗讀設定會保留。系統會先保存重置前備份（取代上次重置備份）；若備份或儲存失敗，不會清除進度。</p><div class="mbtns"><button class="btn" id="resetCancel">取消</button><button class="btn pink" id="resetConfirm">確定重置</button></div>`);
+  modal(`<h2>重置遊戲進度？</h2><p>所有關卡、星星、最高分、精靈（芽芽除外）、單字本、競技場高分榜及未完成的遊戲都會清除。</p><p class="note">難度、音效、朗讀設定會保留。系統會先保存重置前備份（取代上次重置備份）；若備份或儲存失敗，不會清除進度。</p><div class="mbtns"><button class="btn" id="resetCancel">取消</button><button class="btn pink" id="resetConfirm">確定重置</button></div>`);
   $('resetCancel').onclick=openSettings;
   $('resetConfirm').onclick=()=>{
     if(!resetProgress()){openSettings();return;}
@@ -9648,9 +9820,23 @@ $('btnBook').onclick = () => renderBook();
 $('bookBack').onclick = () => renderMap();
 
 // ---------- prep ----------
-let prepLevel = 0, prepSel = [];
+let prepLevel = 0, prepSel = [], prepArena = false;
+function openArenaPrep() {
+  prepArena = true; setArea(2);
+  prepSel = SAVE.arenaComps.filter(id => SAVE.sprites.includes(id)).slice(0, ARENA.slots);
+  $('prepTitle').textContent = '🏟️ 競技場';
+  const top = SAVE.arena[0];
+  $('prepInfo').innerHTML = `<div style="font-size:16px;line-height:1.5">
+    花圃 ${ARENA.cols}×${ARENA.rows}。用掉的字母會消失，上面的字母往下掉，再從頂端補 3–5 個新字母。<br>
+    每拼 ${ARENA.waveLen} 個字進入下一波：字母更難、保鮮更短、掉得更多。<br>
+    新字母<b>放不下</b>就結束。沒有提示；拼不出字可以按「跳過」。<br>
+    連續拼 5 個字母以上的單字會累積<b>連擊</b>，每層 +10%，還會清掉旁邊的雜草。<br>第 4 波開始，掉下來的字母裡會夾著 🌿 雜草。</div>
+    <div style="margin-top:8px;font-size:16px;font-weight:700">${top ? `🏆 最高紀錄 ${esc(top.score)} 分` : '還沒有紀錄，成為第一名吧！'}</div>`;
+  renderPrepSprites();
+  show('scPrep');
+}
 function openPrep(li) {
-  prepLevel = li;
+  prepLevel = li; prepArena = false;
   const cfg = levelCfg(li,SAVE.difficulty), a = AREAS[cfg.area];
   setArea(cfg.area);
   prepSel = SAVE.lastComps.filter(id => SAVE.sprites.includes(id)).slice(0, cfg.slots);
@@ -9667,15 +9853,15 @@ function openPrep(li) {
   show('scPrep');
 }
 function renderPrepSprites() {
-  const cfg = levelCfg(prepLevel,SAVE.difficulty), grid = $('prepSprites'); grid.innerHTML = '';
-  $('prepPick').textContent = `選擇同行精靈（${prepSel.length} / ${cfg.slots}）`;
+  const slots = prepArena ? ARENA.slots : levelCfg(prepLevel,SAVE.difficulty).slots, grid = $('prepSprites'); grid.innerHTML = '';
+  $('prepPick').textContent = `選擇同行精靈（${prepSel.length} / ${slots}）`;
   SAVE.sprites.map(id => SPRITE[id]).forEach(sp => {
     const d = document.createElement('div'); d.className = 'sp' + (prepSel.includes(sp.id) ? ' sel' : '');
     d.appendChild(spriteCanvas(sp, 84));
-    d.insertAdjacentHTML('beforeend', `<div class="nm">${sp.name}</div><div class="ds">${sp.desc}</div>`);
+    d.insertAdjacentHTML('beforeend', `<div class="nm">${sp.name}</div><div class="ds">${prepArena ? arenaDesc(sp) : sp.desc}</div>`);
     d.onclick = () => {
       if (prepSel.includes(sp.id)) prepSel = prepSel.filter(x => x !== sp.id);
-      else if (prepSel.length < cfg.slots) prepSel.push(sp.id);
+      else if (prepSel.length < slots) prepSel.push(sp.id);
       else { prepSel.shift(); prepSel.push(sp.id); }
       sfx.tap(prepSel.length); renderPrepSprites();
     };
@@ -9684,6 +9870,7 @@ function renderPrepSprites() {
 }
 $('prepBack').onclick = () => renderMap();
 $('btnStart').onclick = () => {
+  if (prepArena) { SAVE.arenaComps = prepSel.slice(); persist(); startArena(prepSel); return; }
   const go = () => { closeModal(); SAVE.lastComps = prepSel.slice(); persist(); startLevel(prepLevel, prepSel); };
   const run = loadRun();
   if (!run) return go();
@@ -9707,21 +9894,9 @@ function startLevel(li, comps, run = null) {
   comps = G.comps;
   sel = []; flowers = []; hints = run && Number.isInteger(run.hints) ? run.hints : 3 + (G.comps.includes('clover') ? 2 : 0); harvestArmed = false;
   lastPlayed = G.words.length ? G.words[G.words.length - 1].w : null;
-  const { cols, rows, area } = G.cfg;
-  setArea(area);
-  CS = Math.floor(Math.min(520 / cols, 550 / rows, 84));
-  BW = CS * cols; BH = CS * rows;
-  DPR = Math.min(window.devicePixelRatio || 1, 2) * 1.5;
-  board.width = BW * DPR; board.height = BH * DPR;
-  board.style.width = BW + 'px'; board.style.height = BH + 'px';
+  const { area } = G.cfg;
+  setupGameScreen();
   $('gTitle').innerHTML = `${area + 1}-${li % 5 + 1}<small>${AREAS[area].name}・${DIFFICULTIES[G.cfg.difficulty].name}</small>`;
-  $('gComps').innerHTML = '';
-  comps.forEach(id => {
-    const sp = SPRITE[id], d = document.createElement('div'); d.className = 'comp';
-    d.appendChild(spriteCanvas(sp, 36)); d.insertAdjacentHTML('beforeend', sp.name);
-    d.onclick = () => toast(`${sp.name}：${sp.desc}`);
-    $('gComps').appendChild(d);
-  });
   const t = G.cfg.target;
   [1, 2].forEach(k => { $('mk' + k).style.left = (t[k - 1] / t[2] * 100) + '%'; });
   $('mk3').style.left = '100%';
@@ -9732,7 +9907,63 @@ function startLevel(li, comps, run = null) {
   else if (li === 0 && !SAVE.best[0]) setTimeout(() => toast('點字母拼出英文單字！用過的格子會長出花精靈 🌱', 3500), 300);
 }
 
+// board size, companion chips and the buttons that differ between levels and the arena
+function setupGameScreen() {
+  const { cols, rows, area } = G.cfg, arena = !!G.arena;
+  setArea(area);
+  CS = Math.floor(Math.min(520 / cols, 550 / rows, 84));
+  BW = CS * cols; BH = CS * rows;
+  DPR = Math.min(window.devicePixelRatio || 1, 2) * 1.5;
+  board.width = BW * DPR; board.height = BH * DPR;
+  board.style.width = BW + 'px'; board.style.height = BH + 'px';
+  $('starBar').style.display = arena ? 'none' : '';
+  $('gNext').classList.toggle('on', arena);
+  $('btnHarvest').textContent = arena ? '結算' : '收成';
+  $('btnHarvest').classList.remove('pulse'); $('btnHint').classList.remove('pulse');
+  $('gComps').innerHTML = '';
+  G.comps.forEach(id => {
+    const sp = SPRITE[id], d = document.createElement('div'); d.className = 'comp';
+    d.appendChild(spriteCanvas(sp, 36)); d.insertAdjacentHTML('beforeend', sp.name);
+    d.onclick = () => toast(`${sp.name}：${arena ? arenaDesc(sp) : sp.desc}`);
+    $('gComps').appendChild(d);
+  });
+}
+function startArena(comps) {
+  G = newArena(comps);
+  sel = []; flowers = []; hints = 0; harvestArmed = false; lastPlayed = null;
+  setupGameScreen();
+  updateArenaTitle(); updateWord(); updateHUD();
+  show('scGame');
+  setTimeout(() => toast('拼出單字，字母消失後會有新字母掉下來。放不下就結束！', 3500), 300);
+}
+function updateArenaTitle() {
+  $('gTitle').innerHTML = `🏟️ 競技場<small>第 ${arenaWave(G) + 1} 波・再 ${ARENA.waveLen - G.rounds % ARENA.waveLen} 回合升級</small>`;
+}
+function renderNext() {
+  const box = $('gNext'); box.replaceChildren('下一批：');
+  const n = hasC(G, 'puff') ? 2 : 1;
+  G.next.slice(0, n).forEach((batch, k) => {
+    if (k) { const s = document.createElement('span'); s.className = 'sep'; s.textContent = '｜'; box.appendChild(s); }
+    batch.forEach(t => {
+      const s = document.createElement('span'); s.className = 't' + (t.gold ? ' gold' : '') + (t.weed ? ' weed' : '') + (k ? ' later' : '');
+      s.textContent = t.weed ? '🌿' : t.ch === 'qu' ? 'Qu' : t.ch.toUpperCase(); box.appendChild(s);
+    });
+  });
+}
+function updateArenaHUD() {
+  const b = arenaBreakdown(G);
+  $('gScore').textContent = b.total;
+  renderNext(); updateArenaTitle();
+  const empty = G.cells.filter(c => c.type === 'E').length;
+  const stats = $('gStats'), bold = document.createElement('b');
+  bold.textContent = G.combo ? `🔥 連擊 ×${G.combo}（+${Math.round(G.combo * (hasC(G, 'rosie') ? 15 : 10))}%）` : '連擊 0';
+  stats.replaceChildren(bold, `・空格 ${empty}・已拼 ${G.words.length} 字${G.saves ? `・❄️${G.saves}` : ''}${b.spr ? `・精靈 +${b.spr}%` : ''}`);
+  $('gWords').textContent = G.words.length ? G.words.slice(-12).map(w => w.w.toUpperCase()).join(' · ') : '小提示：5 個字母以上的單字能累積連擊，還能清掉旁邊的雜草';
+  $('btnHint').textContent = '⏭ 跳過';
+  $('btnHint').disabled = G.ended;
+}
 function updateHUD() {
+  if (G.arena) return updateArenaHUD();
   const b = breakdown(G), t = G.cfg.target;
   $('gScore').textContent = b.total;
   $('starFill').style.width = Math.min(100, b.total / t[2] * 100) + '%';
@@ -9772,7 +10003,11 @@ function updateWord() {
   msg.className = '';
   if (!sel.length) msg.textContent = '';
   else if (w.length < 3) msg.textContent = '至少要 3 個字母';
-  else if (valid) { msg.className = 'good'; msg.textContent = `+${scoreWord(G, sel.map(i => G.cells[i]), w)} 分・${meaningOf(w)}`; }
+  else if (valid) {
+    let pts = scoreWord(G, sel.map(i => G.cells[i]), w);
+    if (G.arena) { const nc = w.length >= (hasC(G, 'peony') ? 4 : 5) ? Math.min(10, G.combo + 1) : 0; pts = Math.round(pts * (1 + nc * (hasC(G, 'rosie') ? 0.15 : 0.1))); }
+    msg.className = 'good'; msg.textContent = `+${pts} 分・${meaningOf(w)}`;
+  }
   else { msg.className = 'bad'; msg.textContent = '還不是字典裡的單字'; }
   $('btnSubmit').disabled = !valid;
   $('btnBack').disabled = !sel.length;
@@ -9797,6 +10032,7 @@ board.addEventListener('pointerdown', e => {
 $('btnBack').onclick = () => { sel.pop(); sfx.untap(); updateWord(); };
 $('btnSubmit').onclick = () => doSubmit();
 $('btnHint').onclick = () => {
+  if (G && G.arena) return arenaSkipClick();
   if (hints <= 0 || G.ended) return;
   const f = findWords(G, 8);
   if (!f.length) { toast('找不到能拼的字了，按「收成」結算吧！'); return; }
@@ -9808,15 +10044,55 @@ $('btnHarvest').onclick = () => {
   if (!harvestArmed && findWords(G, 1).length) {
     harvestArmed = true; toast('還有單字可以拼喔！確定要收成就再按一次'); return;
   }
-  G.ended = true; showResult();
+  G.ended = true; G.arena ? showArenaResult() : showResult();
 };
 $('btnQuit').onclick = () => {
+  if (G && G.arena) return modal(`<h2>要離開競技場嗎？</h2><p style="font-size:18px">競技場不能存檔續玩。<br>「結算」會把目前分數記進高分榜。</p>
+    <div class="mbtns"><button class="btn" data-action="close">繼續玩</button><button class="btn gold" data-action="arena-end">結算</button></div>
+    <div class="mbtns"><button class="btn pink" data-action="arena-quit">放棄（不記錄）</button></div>`);
   modal(`<h2>要離開這一關嗎？</h2><p style="font-size:18px">按「存檔離開」後可回地圖。<br>若自動儲存失敗，關閉網頁前請匯出備份。</p>
     <div class="mbtns"><button class="btn" data-action="close">繼續玩</button><button class="btn green" data-action="save-exit">存檔離開</button></div>
     <div class="mbtns"><button class="btn" data-action="export">匯出備份</button><button class="btn pink" data-action="abandon">放棄這一局</button></div>`);
 };
 
+function arenaFeedback(res) {
+  res.wilted.forEach(i => { G.cells[i].wAnim = 0; });
+  if (res.wilted.length) setTimeout(sfx.wilt, 250);
+  if (res.saved.length) toast('雪雪保護了快枯萎的字母 ❄️');
+  updateWord(); updateHUD();
+  if (G.ended) { toast('新字母放不下了！', 1500); setTimeout(showArenaResult, 1300); return; }
+  const empty = G.cells.filter(c => c.type === 'E').length;
+  if (!findWords(G, 1).length) { toast('沒有能拼的字了，按「跳過」讓新字母掉下來', 3000); $('btnHint').classList.add('pulse'); }
+  else if (empty < G.next[0].length) toast(`⚠ 只剩 ${empty} 個空格，下一批有 ${G.next[0].length} 個字母！`, 2500);
+}
+function arenaSkipClick() {
+  if (G.ended) return;
+  if (!G.skipArmed && findWords(G, 1).length) { G.skipArmed = true; toast('還有單字可以拼喔！確定要跳過就再按一次'); return; }
+  G.skipArmed = false; sel = []; $('btnHint').classList.remove('pulse');
+  sfx.untap();
+  arenaFeedback(arenaSkip(G));
+}
+function doArenaSubmit() {
+  const res = arenaSubmit(G, sel.slice());
+  if (!res.ok) {
+    sfx.bad(); $('gMsg').className = 'bad'; $('gMsg').textContent = res.reason;
+    const wb = $('wordBar'); wb.classList.remove('shake'); void wb.offsetWidth; wb.classList.add('shake');
+    return;
+  }
+  sel = []; harvestArmed = false; G.skipArmed = false; lastPlayed = res.word; $('btnHint').classList.remove('pulse');
+  if (addToBook(res.word)) { if (!G.newWords) G.newWords = new Set(); G.newWords.add(res.word); }
+  persist();
+  sfx.good(res.word.length);
+  if (SAVE.speak) speak(res.word);
+  const f = document.createElement('div'); f.className = 'floater'; f.textContent = '+' + res.pts + (res.combo ? ` 🔥${res.combo}` : '');
+  f.style.top = '150px'; $('scGame').appendChild(f); setTimeout(() => f.remove(), 1100);
+  if (res.restored) toast('菇菇讓一株雜草變回字母了！');
+  else if (res.cleared.length) toast(`清掉 ${res.cleared.length} 株雜草！`);
+  if (res.word.length >= 7) toast(`太厲害了！${res.word.length} 個字母的 ${res.word.toUpperCase()}！`);
+  arenaFeedback(res);
+}
 function doSubmit() {
+  if (G.arena) return doArenaSubmit();
   const res = submit(G, sel.slice());
   if (!res.ok) {
     sfx.bad(); $('gMsg').className = 'bad'; $('gMsg').textContent = res.reason;
@@ -9972,10 +10248,12 @@ function drawBoard(t, dt) {
   rr(g, 0, 0, BW, BH, 18); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill();
   const cols = G.cfg.cols;
   for (const c of G.cells) {
-    const x = c.c * CS, y = c.r * CS;
+    if (c.fall > 0) c.fall = Math.max(0, c.fall - dt * 10);
+    const x = c.c * CS, y = (c.r - (c.fall || 0)) * CS;
     if (c.anim < 1) c.anim = Math.min(1, c.anim + dt * 3);
     if (c.wAnim < 1) c.wAnim = Math.min(1, c.wAnim + dt * 2);
-    if (c.type === 'S') drawSoil(g, x, y, CS, c.i);
+    if (c.type === 'E') { rr(g, c.c * CS + 4, c.r * CS + 4, CS - 8, CS - 8, 12); g.fillStyle = 'rgba(255,255,255,.28)'; g.fill(); }
+    else if (c.type === 'S') drawSoil(g, x, y, CS, c.i);
     else if (c.type === 'W') drawWeed(g, c, x, y, CS);
     else if (c.type === 'R') drawRock(g, x, y, CS);
     else if (c.type === 'H') drawHidden(g, x, y, CS, c.i);
@@ -9990,7 +10268,7 @@ function drawBoard(t, dt) {
     drawSprite(g, f.look, f.x, f.y - R * 0.25, R, t, f.phase, true);
     g.restore();
   }
-  for (const c of G.cells) if (c.type === 'L') drawTile(g, c, c.c * CS, c.r * CS, CS, t);
+  for (const c of G.cells) if (c.type === 'L') drawTile(g, c, c.c * CS, (c.r - (c.fall || 0)) * CS, CS, t);
 }
 requestAnimationFrame(frame);
 
@@ -10000,7 +10278,7 @@ function showResult() {
   G.resultShown = true;
   $('btnHarvest').classList.remove('pulse');
   const b = breakdown(G), stars = starsFor(G, b.total), li = G.li;
-  const newBest = b.total > SAVE.best[li];
+  const newBest = b.total > SAVE.best[li], arenaWas = arenaUnlocked(SAVE.stars);
   const modeIndex=MODES.indexOf(G.cfg.difficulty);
   SAVE.modeBest[li][modeIndex]=Math.max(SAVE.modeBest[li][modeIndex],b.total);
   SAVE.best[li] = Math.max(SAVE.best[li], b.total);
@@ -10010,7 +10288,7 @@ function showResult() {
   if (stars > 0 && reward && !SAVE.sprites.includes(reward.id)) { SAVE.sprites.push(reward.id); newSps.push(reward); }
   for(const sp of STAR_SPRITES) if(totalStars()>=sp.stars&&!SAVE.sprites.includes(sp.id)){SAVE.sprites.push(sp.id);newSps.push(sp);}
   if(!clearRun()) storedRun=null;
-  const newSp = newSps.length > 0;
+  const newSp = newSps.length > 0, arenaNew = !arenaWas && arenaUnlocked(SAVE.stars);
   const newCount = G.newWords ? G.newWords.size : 0;
   const top = G.words.reduce((m, w) => (w.pts > (m ? m.pts : -1) ? w : m), null);
   const words = G.words.map(w => `<div class="${w === top ? 'best' : ''}">${VOICE ? `<button class="say sm" data-w="${esc(w.w)}">🔊</button>` : ''}<b>${esc(w.w.toUpperCase())}</b>${G.newWords && G.newWords.has(w.w) ? '<em>NEW</em>' : ''}<span>${esc(meaningOf(w.w))}</span><i>${esc(w.pts)}</i></div>`).join('') || '<div><span>這次沒有拼字</span></div>';
@@ -10027,6 +10305,7 @@ function showResult() {
     <div style="font-size:15px;opacity:.6">難度：${DIFFICULTIES[G.cfg.difficulty].name}・目標 ★${G.cfg.target[0]}・★★${G.cfg.target[1]}・★★★${G.cfg.target[2]}</div>
     <div class="wlTitle">📖 這一局拼出的單字${newCount ? `（${newCount} 個新單字收進單字本）` : ''}</div>
     <div class="wl">${words}</div>
+    ${arenaNew ? '<div class="newSp"><b style="font-size:22px">🏟️ 競技場開放了！</b><div>回到地圖就能挑戰高分，最多帶 3 隻精靈。</div></div>' : ''}
     ${newSps.map((s, k) => `<div class="newSp"><div id="newSpCv${k}"></div><b style="font-size:22px">${s.stars ? `⭐ 集滿 ${s.stars} 顆星！` : ''}新精靈加入！${s.name}</b><div>${s.desc}</div></div>`).join('')}
     <div class="mbtns">
       <button class="btn" id="rMap">地圖</button>
@@ -10040,6 +10319,69 @@ function showResult() {
   $('rMap').onclick = () => { closeModal(); renderMap(); };
   $('rAgain').onclick = () => { closeModal(); startLevel(li, G.comps); };
   if ($('rNext')) $('rNext').onclick = () => { closeModal(); openPrep(li + 1); };
+}
+
+// ---------- arena result / leaderboard ----------
+function showArenaResult() {
+  if (G.resultShown) return;
+  G.resultShown = true; G.ended = true;
+  $('btnHint').classList.remove('pulse');
+  const b = arenaBreakdown(G);
+  const top = G.words.reduce((m, w) => (w.pts > (m ? m.pts : -1) ? w : m), null);
+  const longest = G.words.reduce((m, w) => (!m || w.w.length > m.length ? w.w : m), null);
+  const entry = { score: b.total, date: Date.now(), comps: G.comps.slice(), words: G.words.length, wave: arenaWave(G) + 1,
+    best: top ? { w: top.w, pts: top.pts } : null, longest };
+  let rank = -1;
+  if (G.words.length) {
+    const list = SAVE.arena.concat([entry]).sort((a, b) => b.score - a.score || a.date - b.date);
+    rank = list.indexOf(entry);
+    SAVE.arena = list.slice(0, ARENA.top);
+    if (rank >= ARENA.top) rank = -1;
+    persist();
+  }
+  const head = rank === 0 ? '🏆 新紀錄！' : rank > 0 ? `第 ${rank + 1} 名！` : '競技場結束';
+  const newCount = G.newWords ? G.newWords.size : 0;
+  const words = G.words.map(w => `<div class="${w === top ? 'best' : ''}">${VOICE ? `<button class="say sm" data-w="${esc(w.w)}">🔊</button>` : ''}<b>${esc(w.w.toUpperCase())}</b>${G.newWords && G.newWords.has(w.w) ? '<em>NEW</em>' : ''}<span>${esc(meaningOf(w.w))}</span><i>${esc(w.pts)}</i></div>`).join('') || '<div><span>這次沒有拼字</span></div>';
+  modal(`
+    <h2>${head}</h2>
+    <p style="margin:2px 0 8px;opacity:.7">${G.overflow ? '新字母放不下了' : '主動結算'}・撐到第 ${entry.wave} 波・最高連擊 ×${G.maxCombo}${G.skips ? `・跳過 ${G.skips} 次` : ''}</p>
+    <div class="brk">
+      <div><span>單字分數（${G.words.length} 個字，含連擊）</span><b>${b.wordPts}</b></div>
+      ${b.bambi ? `<div><span>竹竹：最高分單字再一次</span><b>+${b.bambi}</b></div>` : ''}
+      ${b.spr ? `<div><span>精靈加成</span><b>+${b.spr}%</b></div>` : ''}
+      <div class="tot"><span>總分</span><b>${b.total}</b></div>
+    </div>
+    ${G.words.length ? '' : '<p class="note">沒有拼出單字，這局不會記進高分榜。</p>'}
+    <div class="wlTitle">📖 這一局拼出的單字${newCount ? `（${newCount} 個新單字收進單字本）` : ''}</div>
+    <div class="wl" style="max-height:300px;overflow-y:auto">${words}</div>
+    <div class="mbtns">
+      <button class="btn" id="aMap">地圖</button>
+      <button class="btn gold" id="aLb">🏆 高分榜</button>
+      <button class="btn green" id="aAgain">再挑戰</button>
+    </div>`);
+  document.querySelectorAll('.wl .say').forEach(btn => { btn.onclick = () => speak(btn.dataset.w); });
+  if (rank >= 0) sfx.fanfare(); else sfx.star(0);
+  const comps = G.comps.slice();
+  $('aMap').onclick = () => { closeModal(); renderMap(); };
+  $('aLb').onclick = () => openLeaderboard(rank >= 0 ? entry.date : null, true);
+  $('aAgain').onclick = () => { closeModal(); startArena(comps.filter(id => SAVE.sprites.includes(id))); };
+}
+function openLeaderboard(mark = null, fromResult = false) {
+  const fmt = t => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
+  const medal = k => ['🥇', '🥈', '🥉'][k] || String(k + 1);
+  const rows = SAVE.arena.map((e, k) => `<div class="e${e.date === mark ? ' me' : ''}"><div class="rk">${medal(k)}</div><div class="sc">${esc(e.score)}</div>
+    <div class="cp" data-k="${k}"></div>
+    <div class="dt">${esc(e.words)} 字・第 ${esc(e.wave)} 波${e.best ? `<br>最高分 <b>${esc(e.best.w.toUpperCase())}</b> ${esc(e.best.pts)}` : ''}${e.longest ? `・最長 ${esc(e.longest.toUpperCase())}` : ''}<br>${fmt(e.date)}</div></div>`).join('');
+  modal(`<h2>🏆 競技場高分榜</h2>
+    <p class="note">這台裝置的前 ${ARENA.top} 名，會跟著 💾 存檔碼一起搬家。</p>
+    <div class="lb">${rows || '<div class="e"><div class="dt" style="text-align:center">還沒有紀錄，快去挑戰吧！</div></div>'}</div>
+    <div class="mbtns"><button class="btn" id="lbBack">${fromResult ? '返回地圖' : '關閉'}</button><button class="btn green" id="lbGo">挑戰</button></div>`);
+  SAVE.arena.forEach((e, k) => {
+    const box = document.querySelector(`.lb .cp[data-k="${k}"]`);
+    e.comps.forEach(id => { const c = spriteCanvas(SPRITE[id], 32); c.title = SPRITE[id].name; box.appendChild(c); });
+  });
+  $('lbBack').onclick = () => { closeModal(); if (fromResult) renderMap(); };
+  $('lbGo').onclick = () => { closeModal(); openArenaPrep(); };
 }
 
 renderMap();
