@@ -11,8 +11,8 @@
 | [CandyCrush](https://tcchiang.github.io/just-for-fun/CandyCrush.html) | 三消遊戲 | 🖥️📱 |
 | [CatLogic](https://tcchiang.github.io/just-for-fun/CatLogic.html) | 仿製貓數獨遊戲 | 🖥️📱 |
 | [Connect4](https://tcchiang.github.io/just-for-fun/Connect4.html) | 直立四子棋 | 🖥️📱 |
-| [DuDuClaw](https://tcchiang.github.io/just-for-fun/DreamyHouse.html) | 夢幻小屋 三消遊戲 | 🖥️📱 |
-| [DreamyHouse](https://tcchiang.github.io/just-for-fun/DuDuClaw.html) | 嘟嘟夾娃娃 | 🖥️📱 |
+| [DreamyHouse](https://tcchiang.github.io/just-for-fun/DreamyHouse.html) | 夢幻小屋 三消遊戲 | 🖥️📱 |
+| [DuDuClaw](https://tcchiang.github.io/just-for-fun/DuDuClaw.html) | 嘟嘟夾娃娃 | 🖥️📱 |
 | [GunBound](https://tcchiang.github.io/just-for-fun/GunBound.html) | 坦克對戰 | 🖥️ |
 | [MineSweeper](https://tcchiang.github.io/just-for-fun/MineSweeper.html) | 踩地雷| 🖥️📱 |
 | [RopeShooter](https://tcchiang.github.io/just-for-fun/RopeShooter.html) | 瘋狂射繩 | 🖥️📱 |
