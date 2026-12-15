@@ -1,606 +1,528 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GunBound-like Prototype v1</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #1b2430;
-      color: #f5f5f5;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      min-height: 100vh;
-      user-select: none;
-    }
-    h1 { font-size: 22px; margin: 14px 0 6px; }
-    .wrap { width: min(100vw, 1100px); padding: 8px; }
-    canvas {
-      width: 100%;
-      height: auto;
-      background: linear-gradient(#8fd8ff, #c9f0ff 55%, #f7e2aa 55%);
-      border: 3px solid #334155;
-      border-radius: 12px;
-      display: block;
-      box-shadow: 0 8px 24px rgba(0,0,0,.35);
-      touch-action: none;
-    }
-    .panel {
-      margin-top: 10px;
-      background: #263244;
-      border: 1px solid #3d4b63;
-      border-radius: 12px;
-      padding: 12px;
-      display: grid;
-      grid-template-columns: 1.2fr 1fr 1fr 1fr auto auto auto;
-      gap: 10px;
-      align-items: center;
-    }
-    .box {
-      background: #1f2937;
-      border-radius: 10px;
-      padding: 8px 10px;
-      min-height: 44px;
-    }
-    label { display: block; font-size: 13px; opacity: .9; margin-bottom: 3px; }
-    input[type=range] { width: 100%; }
-    button {
-      border: 0;
-      border-radius: 10px;
-      padding: 12px 18px;
-      font-weight: 700;
-      font-size: 15px;
-      cursor: pointer;
-      background: #f59e0b;
-      color: #111827;
-    }
-    button:hover { filter: brightness(1.08); }
-    button:disabled { opacity: .45; cursor: not-allowed; }
-    .hint { opacity: .85; font-size: 13px; line-height: 1.55; margin-top: 8px; }
-    .kbd { background:#111827; border:1px solid #475569; border-radius:5px; padding:1px 5px; }
-    .mobile-controls {
-      display: none;
-      margin-top: 10px;
-      background: #263244;
-      border: 1px solid #3d4b63;
-      border-radius: 12px;
-      padding: 10px;
-      gap: 10px;
-      grid-template-columns: 1fr 1fr 1.1fr;
-      align-items: stretch;
-    }
-    .control-group {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .control-title {
-      grid-column: 1 / -1;
-      text-align: center;
-      font-size: 13px;
-      opacity: .9;
-      margin-bottom: -2px;
-    }
-    .touch-btn {
-      min-height: 54px;
-      padding: 10px 8px;
-      font-size: 20px;
-      touch-action: manipulation;
-      -webkit-user-select: none;
-      user-select: none;
-    }
-    #mobileFireBtn {
-      height: 100%;
-      min-height: 116px;
-      font-size: 22px;
-      background: #ef4444;
-      color: white;
-    }
-    @media (max-width: 760px) {
-      h1 { font-size: 18px; margin-top: 8px; }
-      .wrap { padding: 6px; }
-      .panel { grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; }
-      .panel .box:first-child { grid-column: 1 / -1; }
-      .panel button { padding: 10px 8px; font-size: 14px; }
-      button { width: 100%; }
-      .mobile-controls { display: grid; }
-      .hint { font-size: 12px; }
-    }
-    @media (max-width: 460px) {
-      .panel { grid-template-columns: 1fr; }
-      .mobile-controls { grid-template-columns: 1fr; }
-      #mobileFireBtn { min-height: 62px; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 不載入任何外部資源、不連線：default-src 'none' 擋掉所有網路請求。
+     script/style 使用 'unsafe-inline'，因為這是單檔遊戲；改用 hash 的話每次修改程式都得重算。 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Artillery Arena V2.8.1</title>
+<style>
+:root {
+  --panel: rgba(13, 18, 16, .88);
+  --line: #3a4a3e;
+  --amber: #f5b841;
+  --amber-dim: #f5b84155;
+  --text: #dce6d8;
+  --muted: #c4d0c0;   /* 次要文字：在深色面板上至少 9:1 對比 */
+  --a: #38c8ff;
+  --a-soft: #8fe0ff;
+  --b: #ff6a3d;
+  --b-soft: #ffab8a;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK TC", monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 50% -10%, #2b3026 0%, #0c100e 65%) fixed;
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  user-select: none;
+}
+/* 戰術螢幕的掃描線與網格 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 3px),
+    linear-gradient(rgba(245,184,65,.035) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(245,184,65,.035) 1px, transparent 1px) 0 0 / 40px 40px;
+}
+small { color: var(--muted); }
+button, select {
+  font: inherit;
+  color: var(--text);
+  background: #17201c;
+  border: 1px solid #455548;
+  border-radius: 2px;
+  padding: 9px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:hover:not(:disabled) { border-color: var(--amber); color: #fff; box-shadow: inset 0 0 10px -4px var(--amber); }
+button:disabled { opacity: .6; cursor: default; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.hidden { display: none !important; }
+
+/* 面板：深色玻璃＋琥珀色角框 */
+.hudbox, dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 2px; }
+.hudbox { position: relative; }   /* dialog 保持瀏覽器預設的 fixed 定位才會置中 */
+.hudbox::before, .hudbox::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  z-index: 2;
+}
+.hudbox::before { top: -1px; left: -1px; border-top: 2px solid var(--amber); border-left: 2px solid var(--amber); }
+.hudbox::after { bottom: -1px; right: -1px; border-bottom: 2px solid var(--amber); border-right: 2px solid var(--amber); }
+
+/* ---------- 版面 ---------- */
+.wrap { position: relative; max-width: 1100px; margin: auto; padding: 12px; display: grid; gap: 9px; }
+header { display: flex; align-items: center; gap: 10px; }
+header h1 { font-family: var(--mono); font-size: clamp(16px, 2.8vw, 24px); margin: 0; letter-spacing: 3px; color: #f1f5ee; }
+header h1 small { color: var(--amber); letter-spacing: 1px; font-size: .6em; }
+header .tools { margin-left: auto; display: flex; gap: 6px; }
+header .tools button { font-family: var(--mono); font-size: 14px; }
+
+/* ---------- HUD ---------- */
+.hud { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: stretch; }
+.player, .weather, .control { padding: 10px; min-width: 0; }
+.player { border-left: 3px solid var(--team); }
+.player.a { --team: var(--a); --team-soft: var(--a-soft); }
+.player.b { --team: var(--b); --team-soft: var(--b-soft); }
+.player.active { border-color: var(--team); box-shadow: inset 0 0 22px -8px var(--team); }
+.player strong { color: var(--team-soft); display: flex; align-items: center; gap: 6px; font-family: var(--mono); letter-spacing: 1px; }
+.player small { display: block; margin-top: 4px; font-family: var(--mono); font-size: 12px; }
+.player .ammo { color: var(--amber); }
+.turnBadge {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--team);
+  border: 1px solid var(--team);
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.turnBadge::before { content: "● "; animation: blink 1s steps(2, start) infinite; }
+.turnBadge:empty { display: none; }
+@keyframes blink { to { visibility: hidden; } }
+.weather {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  font-family: var(--mono);
+}
+.weather small { font-family: var(--mono); letter-spacing: 2px; }
+.weather strong { font-size: 22px; color: var(--amber); text-shadow: 0 0 10px #f5b84166; }
+
+/* ---------- 戰場 ---------- */
+.arena { overflow: hidden; width: 100%; justify-self: center; box-shadow: 0 12px 30px #0008; }
+#game { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 560; touch-action: none; }
+#rematch, .fire {
+  background: repeating-linear-gradient(-45deg, #f5b841 0 14px, #e3a52f 14px 28px);
+  color: #1a1305;
+  font-family: var(--mono);
+  font-weight: 900;
+  letter-spacing: 2px;
+  border: 1px solid #ffd98a;
+  box-shadow: 0 0 18px -6px var(--amber);
+}
+#rematch {
+  position: absolute;
+  left: 50%;
+  top: 68%;
+  transform: translateX(-50%);
+  z-index: 3;
+  font-size: clamp(14px, 2.4vw, 22px);
+  padding: 10px 24px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.status { text-align: center; font-size: 13px; color: #e2eadf; min-height: 20px; font-family: var(--mono); }
+.status strong { color: var(--amber); }
+
+/* ---------- 控制面板 ---------- */
+.panel { display: grid; grid-template-columns: 1fr 1fr .85fr; gap: 10px; align-items: stretch; }
+.weapons { grid-column: 1 / -1; display: flex; gap: 8px; }
+.weapons button { flex: 1; min-width: 0; font-family: var(--mono); font-weight: bold; padding: 8px; }
+.weapons button[aria-pressed=true] { border-color: var(--amber); color: var(--amber); background: #262415; box-shadow: inset 0 0 14px -5px var(--amber); }
+.weapons #s2:not(:disabled) { color: #e5c8ff; }
+.weapons #s2[aria-pressed=true] { color: var(--amber); }
+.control label { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); font-family: var(--mono); letter-spacing: 1px; }
+.control b { font-size: 26px; color: var(--amber); text-shadow: 0 0 10px #f5b84155; }
+.adjust { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.adjust button { min-width: 46px; min-height: 44px; font-size: 20px; padding: 4px; flex: 0 0 46px; }
+/* 刻度儀表式滑桿 */
+.adjust input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  cursor: pointer;
+  background:
+    repeating-linear-gradient(90deg, rgba(245,184,65,.6) 0 1px, transparent 1px 10%) 0 100% / 100% 8px no-repeat,
+    repeating-linear-gradient(90deg, rgba(245,184,65,.3) 0 1px, transparent 1px 2%) 0 100% / 100% 4px no-repeat,
+    linear-gradient(#4b5a4e, #4b5a4e) 0 45% / 100% 2px no-repeat;
+}
+.adjust input::-webkit-slider-thumb { -webkit-appearance: none; width: 6px; height: 26px; background: var(--amber); border: 0; border-radius: 1px; box-shadow: 0 0 8px var(--amber); }
+.adjust input::-moz-range-thumb { width: 6px; height: 26px; background: var(--amber); border: 0; border-radius: 1px; box-shadow: 0 0 8px var(--amber); }
+.adjust input::-moz-range-track { background: transparent; }
+.adjust input:disabled { opacity: .55; cursor: default; }
+.fire { height: 100%; min-height: 72px; font-size: 24px; }
+.fire:disabled { background: #312d1f; color: #d2c497; border-color: #4a4430; box-shadow: none; opacity: 1; }
+
+/* ---------- 對話框 ---------- */
+dialog { color: var(--text); padding: 24px; max-width: min(90vw, 440px); max-height: calc(100dvh - 16px); overflow: auto; border-top: 2px solid var(--amber); }
+dialog::backdrop { background: rgba(4, 7, 6, .86); }
+dialog h2 { font-family: var(--mono); letter-spacing: 2px; color: var(--amber); margin-top: 0; }
+dialog label { display: block; margin: 14px 0; }
+dialog button { margin: 5px; }
+dialog p { line-height: 1.6; }
+#windMode, #sceneMode { max-width: 100%; }
+.danger { background: #4a1d16; border-color: #c2563d; color: #ffd2c4; }
+#confirmDlg p { margin: 0 0 12px; font-size: 16px; }
+
+#garage { width: min(94vw, 650px); max-width: 650px; padding: 16px; }
+#garage h2 { margin: 0 0 8px; }
+.garageGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.garageSide { padding: 10px; }
+.garageSide h3 { margin: 0 0 8px; font-family: var(--mono); letter-spacing: 1px; }
+#side0 h3 { color: var(--a-soft); }
+#side1 h3 { color: var(--b-soft); }
+.garageSide button { display: block; width: 100%; margin: 5px 0; text-align: left; padding: 8px; font-family: var(--mono); }
+.garageSide button[aria-pressed=true] { border-color: var(--amber); color: var(--amber); background: #262415; }
+.garageSide canvas { display: block; width: 100%; height: auto; aspect-ratio: 220 / 100; border: 1px solid var(--line); }
+.garageSide small { display: block; font-size: 11px; }
+.garageStart { width: 100%; background: var(--amber); color: #1a1305; font-family: var(--mono); font-weight: bold; letter-spacing: 2px; border-color: #ffd98a; }
+.garageStart:hover:not(:disabled) { color: #1a1305; }
+
+#history { width: min(94vw, 480px); padding: 18px; }
+#history h2 { margin: 0 0 8px; }
+#history table { width: 100%; border-collapse: collapse; text-align: center; font-size: 14px; font-family: var(--mono); }
+#history th, #history td { padding: 10px 4px; border-bottom: 1px solid var(--line); }
+#history th { color: var(--muted); font-weight: normal; letter-spacing: 1px; }
+#history tbody tr:first-child { background: #f5b8410d; }
+.historyTank { display: block; font-size: 12px; font-weight: normal; color: var(--muted); margin-top: 4px; white-space: nowrap; }
+.winA { color: var(--a-soft); font-weight: bold; }
+.winB { color: var(--b-soft); font-weight: bold; }
+.drawResult { color: var(--amber); font-weight: bold; }
+.historyActions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.historyActions .garageStart { width: auto; }
+#historySummary { color: var(--amber); font-family: var(--mono); }
+#historyStorage { font-size: 12px; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) { .turnBadge::before { animation: none; } }
+
+/* ---------- 桌機：發射鈕保持在第一屏 ---------- */
+@media (min-width: 601px) and (min-height: 521px) {
+  .panel { grid-template-columns: .8fr 1fr 1fr .85fr; }
+  .weapons { grid-column: auto; flex-direction: column; gap: 6px; }
+  .arena { width: min(100%, max(640px, calc((100dvh - 345px) * 1.7857))); }
+}
+
+/* ---------- 手機直式 ---------- */
+@media (max-width: 600px) {
+  .wrap { padding: 6px; gap: 6px; }
+  header { flex-wrap: wrap; gap: 4px; }
+  header h1 { font-size: 15px; letter-spacing: 1px; }
+  header h1 small { display: none; }
+  header .tools { gap: 4px; }
+  header .tools button { font-size: 12px; padding: 7px 9px; }
+  .hud { gap: 5px; }
+  .player, .weather, .control { padding: 7px; }
+  .player strong { font-size: 12px; letter-spacing: 0; }
+  /* 窄卡片只留閃爍圓點，避免名字被擠成兩行 */
+  .player strong { white-space: nowrap; }
+  .turnBadge { font-size: 0; padding: 0; border: 0; }
+  .turnBadge::before { font-size: 12px; }
+  .player small, .weather small { font-size: 10px; }
+  .weather strong { font-size: 15px; }
+  .status { font-size: 12px; }
+  .panel { grid-template-columns: 1fr 1fr; gap: 6px; padding-bottom: env(safe-area-inset-bottom); }
+  .fire { grid-column: 1 / -1; min-height: 58px; font-size: 20px; }
+  .adjust button { flex: 1; min-width: 0; min-height: 52px; }
+  .adjust input { display: none; }
+  .control b { font-size: 21px; }
+}
+@media (max-width: 400px) {
+  #garage { padding: 10px; }
+  .garageSide { padding: 6px; }
+  .garageSide button { font-size: 12px; padding: 6px; }
+}
+
+/* ---------- 手機橫式 ---------- */
+@media (max-height: 520px) and (orientation: landscape) {
+  .wrap { grid-template-columns: minmax(0, 1fr) 180px; max-width: 100%; gap: 5px; padding: 5px; }
+  header, .hud { grid-column: 1 / -1; }
+  header h1 { font-size: 15px; }
+  header .tools button { padding: 4px 8px; font-size: 12px; }
+  .hud { gap: 5px; }
+  .player, .weather { padding: 4px 6px; }
+  .player { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+  .player strong { font-size: 12px; }
+  .player small, .weather small { font-size: 10px; margin-top: 0; }
+  .weather strong { font-size: 14px; }
+  .arena { grid-row: 3; grid-column: 1; align-self: start; width: min(100%, calc((100dvh - 138px) * 1.7857)); }
+  .panel { grid-row: 3; grid-column: 2; display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+  .control { padding: 5px; }
+  .control label { font-size: 11px; }
+  .control b { font-size: 16px; }
+  .adjust { margin-top: 3px; }
+  .adjust input { display: none; }
+  .adjust button { flex: 1; min-height: 30px; font-size: 16px; }
+  .fire { min-height: 40px; font-size: 17px; }
+  .weapons { flex-direction: column; gap: 3px; }
+  .weapons button { font-size: 11px; padding: 4px; }
+  .status { grid-column: 1 / -1; grid-row: 4; }
+}
+</style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>GunBound-like Prototype v1</h1>
-    <canvas id="game" width="1000" height="560"></canvas>
-    <div class="panel">
-      <div class="box"><strong id="turnText">Player 1 回合</strong><br><span id="statusText">調整角度與力道後發射</span><br><span id="windText">風速：0</span></div>
-      <div class="box">
-        <label>風速難度</label>
-        <select id="windMode">
-          <option value="easy">易：沒有風</option>
-          <option value="medium" selected>中：每 3 回合改變</option>
-          <option value="hard">難：每回合改變</option>
-        </select>
-      </div>
-      <div class="box">
-        <label>角度：<span id="angleVal">45</span>°</label>
-        <input id="angle" type="range" min="0" max="180" value="45" />
-      </div>
-      <div class="box">
-        <label>力道：<span id="powerVal">55</span></label>
-        <input id="power" type="range" min="15" max="100" value="55" />
-      </div>
-      <button id="fireBtn">發射</button>
-      <button id="musicBtn">開啟音樂</button>
-      <button id="resetBtn">重新開始</button>
+<main class="wrap">
+  <header>
+    <h1>⚔ ARTILLERY ARENA <small>V2.8.1</small></h1>
+    <div class="tools">
+      <button id="musicBtn" type="button" aria-pressed="false" title="背景音樂">♫ 音樂：關</button>
+      <button id="historyBtn" type="button" title="最近五場對戰紀錄">▤ 對戰紀錄</button>
+      <button id="settingsBtn" type="button" aria-label="設定">⚙</button>
+      <button id="helpBtn" type="button" aria-label="說明">?</button>
     </div>
-    <div class="mobile-controls" aria-label="手機觸控操作">
-      <div class="control-group">
-        <div class="control-title">角度</div>
-        <button class="touch-btn" id="angleLeftBtn">↙</button>
-        <button class="touch-btn" id="angleRightBtn">↗</button>
-      </div>
-      <div class="control-group">
-        <div class="control-title">力道</div>
-        <button class="touch-btn" id="powerDownBtn">－</button>
-        <button class="touch-btn" id="powerUpBtn">＋</button>
-      </div>
-      <button class="touch-btn" id="mobileFireBtn">發射</button>
+  </header>
+
+  <section class="hud">
+    <div id="p0" class="player a hudbox">
+      <strong>◆ 玩家 A <span class="turnBadge" id="badge0"></span></strong>
+      <small id="type0"></small><small class="ammo" id="ammo0"></small><small id="b0"></small>
     </div>
-    <div class="hint">
-      操作：拖曳滑桿或使用鍵盤 <span class="kbd">←</span><span class="kbd">→</span> 調角度、<span class="kbd">↑</span><span class="kbd">↓</span> 調力道、<span class="kbd">Space</span> 發射。手機可用下方觸控按鈕。<br>
-      勝利條件：把對方坦克底下地形炸空，讓它掉出畫面下方。
+    <div class="weather hudbox"><small id="roundText"></small><strong id="windText"></strong><small id="windNext"></small></div>
+    <div id="p1" class="player b hudbox">
+      <strong>◆ 玩家 B <span class="turnBadge" id="badge1"></span></strong>
+      <small id="type1"></small><small class="ammo" id="ammo1"></small><small id="b1"></small>
     </div>
+  </section>
+
+  <div class="arena hudbox">
+    <canvas id="game" role="img" aria-label="戰場畫面"></canvas>
+    <button id="rematch" class="hidden" type="button">↻ 重新開始</button>
   </div>
+
+  <div class="status" role="status"><strong id="turnText"></strong> · <span id="statusText"></span></div>
+
+  <section class="panel">
+    <div class="weapons">
+      <button id="s1" type="button" aria-pressed="true">S1 基本砲彈 · ∞</button>
+      <button id="s2" type="button" aria-pressed="false">S2 特殊砲彈 · 0</button>
+    </div>
+    <div class="control hudbox">
+      <label for="angle">砲台角度 <b><span id="angleVal">45</span>°</b></label>
+      <div class="adjust">
+        <button id="angleLeftBtn" type="button" aria-label="砲管向左轉">←</button>
+        <input id="angle" type="range" min="0" max="180" value="45">
+        <button id="angleRightBtn" type="button" aria-label="砲管向右轉">→</button>
+      </div>
+    </div>
+    <div class="control hudbox">
+      <label for="power">發射力道 <b><span id="powerVal">55</span>%</b></label>
+      <div class="adjust">
+        <button id="powerDownBtn" type="button" aria-label="減少力道">−</button>
+        <input id="power" type="range" min="15" max="100" value="55">
+        <button id="powerUpBtn" type="button" aria-label="增加力道">+</button>
+      </div>
+    </div>
+    <button class="fire" id="fireBtn" type="button">◎ 發射！</button>
+  </section>
+</main>
+
+<dialog id="history">
+  <h2 id="historyTitle">▤ 對戰紀錄</h2>
+  <p id="historySummary"></p>
+  <table>
+    <thead><tr><th>場次</th><th>玩家 A</th><th>玩家 B</th><th>回合數</th></tr></thead>
+    <tbody id="historyRows"></tbody>
+  </table>
+  <p id="historyStorage" role="status"></p>
+  <div class="historyActions">
+    <button id="historyClose" type="button">返回戰場</button>
+    <button id="historyClear" type="button">清除紀錄</button>
+    <button id="historyRestart" type="button" class="garageStart hidden">↻ 重新開始</button>
+  </div>
+</dialog>
+
+<dialog id="settings">
+  <h2>戰場設定</h2>
+  <label>風速難度（重新開始時生效）<br>
+    <select id="windMode">
+      <option value="easy">易：沒有風</option>
+      <option value="medium" selected>中：每 3 回合改變</option>
+      <option value="hard">難：每回合改變</option>
+    </select>
+  </label>
+  <label>場景時段（立即生效）<br>
+    <select id="sceneMode">
+      <option value="day">白天：烈日沙漠</option>
+      <option value="dusk">傍晚：夕陽餘暉</option>
+      <option value="night">夜晚：星空月光</option>
+      <option value="random">每局隨機</option>
+    </select>
+  </label>
+  <button id="sfxBtn" type="button" aria-pressed="true">音效：開</button>
+  <button id="resetBtn" type="button">重新開始</button>
+  <button id="closeSettings" type="button">返回</button>
+</dialog>
+
+<dialog id="help">
+  <h2>戰車競技場</h2>
+  <p>左右鍵轉動砲管，上下鍵調整力道，空白鍵發射。手機可長按方向按鈕。</p>
+  <p>炸掉對手腳下的地形，讓戰車觸碰底線即可獲勝。</p>
+  <p>兩種戰車皆有無限 S1 基本砲彈。按 1／2 或點選按鈕切換武器。S2 需取得紫色「特」寶物，每個增加一發，可跨回合累積。散彈號 S2 五枚散射；滾球號 S2 落地滾動，3 秒後爆炸。雙發效果只消耗一發 S2。重新開始可更換戰車。</p>
+  <p>背景音樂會隨回合升溫：偵察 → 交火（第 13 回合）→ 激戰（第 25 回合）→ 決戰（第 37 回合起）。</p>
+  <p>金色 ×2：下一回合雙發。橘色 1.5：下一回合強化爆炸。藍色風：立即改變風速（無風模式不出現）。</p>
+  <p>對戰紀錄與場景設定只存在這台裝置的瀏覽器裡，不會上傳；紀錄可在「對戰紀錄」中清除。</p>
+  <button id="closeHelp" type="button">返回戰場</button>
+</dialog>
+
+<dialog id="garage">
+  <h2>⚔ 選擇戰車</h2>
+  <p>兩種戰車，各有基本與特殊砲彈。雙方可選擇相同戰車。</p>
+  <div class="garageGrid">
+    <section class="garageSide hudbox" id="side0"><h3>玩家 A</h3><canvas id="preview0"></canvas><div id="choices0"></div></section>
+    <section class="garageSide hudbox" id="side1"><h3>玩家 B</h3><canvas id="preview1"></canvas><div id="choices1"></div></section>
+  </div>
+  <button class="garageStart" id="startBattle" type="button">開始對戰</button>
+</dialog>
+
+<dialog id="confirmDlg">
+  <p id="confirmMsg"></p>
+  <div class="historyActions">
+    <button id="confirmNo" type="button">取消</button>
+    <button id="confirmYes" type="button" class="danger">確定</button>
+  </div>
+</dialog>
 
 <script>
 (() => {
-  const canvas = document.getElementById('game');
+  'use strict';
+
+  // ======================================================================
+  // 常數
+  // ======================================================================
+  const W = 1000, H = 560;               // 邏輯座標（物理與繪圖都用這個尺寸）
+  const TAU = Math.PI * 2;
+  const TICK_MS = 1000 / 60;             // 固定步長
+
+  const GRAVITY = 0.075;
+  const WIND_ACCEL = 0.00075;            // 每單位風速對 vx 的加速度
+  const WIND_MAX = 70, WIND_DEADZONE = 8;
+  const TANK_W = 34, TANK_H = 18;
+  const BARREL_LEN = 34;
+  const POWER_DIVISOR = 7.2;
+  const TANK_HIT_DIST = 24;
+  const SELF_HIT_GRACE_TICKS = 8;
+  const ROLL_FUSE_TICKS = 180;           // 滾球落地後 3 秒爆炸
+  const MAX_SHOT_TICKS = 1800;
+  const BASE_BLAST_RADIUS = 46, BASE_TANK_HIT_RADIUS = 52;
+  const BIG_MULT = 1.5;
+  const FALL_ACCEL = 0.28, FALL_MAX = 5.2;
+  const MAX_TREASURES = 3;
+  const CLOUD_MARGIN = 110, CLOUD_SPAN = W + 2 * CLOUD_MARGIN;
+  const HISTORY_KEY = 'artillery-arena.match-history.v1';
+  const HISTORY_LIMIT = 5;
+
+  const MODELS = {
+    1: { name: 'Scatter 散彈號', short: '散彈號', desc: 'S1 基本砲彈・S2 五重散彈', s2: '五重散彈' },
+    2: { name: 'Roller 滾球號', short: '滾球號', desc: 'S1 基本砲彈・S2 延遲滾球', s2: '滾動砲彈' },
+  };
+  // hull 裝甲底色、paint 隊伍塗裝帶、accent 能量燈／曳光、label 名牌文字
+  const TEAMS = [
+    { name: '玩家 A', hull: '#5d6873', paint: '#2f6fa8', accent: '#38c8ff', label: '#8fe0ff' },
+    { name: '玩家 B', hull: '#69645c', paint: '#a8402f', accent: '#ff6a3d', label: '#ffab8a' },
+  ].map(t => ({ ...t, color: t.accent }));
+  const TREASURE_TYPES = [
+    { type: 'double',  label: '雙', icon: '×2', color: '#facc15', ink: '#111827' },
+    { type: 'big',     label: '大', icon: '1.5', color: '#fb923c', ink: '#111827' },
+    { type: 'special', label: '特', icon: '特', color: '#a855f7', ink: '#ffffff' },
+    { type: 'wind',    label: '風', icon: null, color: '#38bdf8', ink: '#0f2a3d' },
+  ];
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+  // ======================================================================
+  // DOM
+  // ======================================================================
+  const $ = id => document.getElementById(id);
+  const canvas = $('game');
   const ctx = canvas.getContext('2d');
-  const W = canvas.width, H = canvas.height;
+  const angleInput = $('angle'), powerInput = $('power');
+  const statusText = $('statusText');
+  const DIALOG_IDS = ['garage', 'settings', 'help', 'history', 'confirmDlg'];
 
-  const angleInput = document.getElementById('angle');
-  const powerInput = document.getElementById('power');
-  const windModeInput = document.getElementById('windMode');
-  const angleVal = document.getElementById('angleVal');
-  const powerVal = document.getElementById('powerVal');
-  const fireBtn = document.getElementById('fireBtn');
-  const resetBtn = document.getElementById('resetBtn');
-  const musicBtn = document.getElementById('musicBtn');
-  const angleLeftBtn = document.getElementById('angleLeftBtn');
-  const angleRightBtn = document.getElementById('angleRightBtn');
-  const powerDownBtn = document.getElementById('powerDownBtn');
-  const powerUpBtn = document.getElementById('powerUpBtn');
-  const mobileFireBtn = document.getElementById('mobileFireBtn');
-  const turnText = document.getElementById('turnText');
-  const statusText = document.getElementById('statusText');
-  const windText = document.getElementById('windText');
+  // ======================================================================
+  // 狀態
+  // ======================================================================
+  const state = {
+    terrain: [], terrainDirty: true,
+    tanks: [], current: 0, turnNumber: 1,
+    phase: 'aim', wait: 0, gameOver: false, winnerInfo: null,
+    mode: 'medium', wind: 0,
+    shots: [], blasts: [], particles: [], treasures: [],
+    nextTreasureAt: 0, pendingExtraShots: 0, lastShotSpec: null,
+    flash: 0, shake: 0,
+    toast: '', toastUntil: 0, windNoticeText: '', windNoticeUntil: 0,
+    clouds: [], motes: [], craters: [],
+    clock: 0,                 // 遊戲時鐘（毫秒）；暫停或分頁隱藏時不會前進
+    historySaved: false,
+  };
+  const settings = { sfxOn: true, musicOn: false, scene: 'day' };
+  const selected = [1, 2];
 
-  let terrain = [];
-  let tanks = [];
-  let current = 0;
-  let projectile = null;
-  let explosion = null;
-  let gameOver = false;
-  let animId = null;
-  let wind = 0;
-  let turnNumber = 1;
-  let turnChanging = false;
-  let windNoticeUntil = 0;
-  let windNoticeText = '';
-  let winnerInfo = null;
-  let audioCtx = null;
-  let musicOn = false;
-  let musicTimer = null;
-  let musicStep = 0;
+  // ======================================================================
+  // 工具
+  // ======================================================================
+  const rand = (min, max) => min + Math.random() * (max - min);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const currentTank = () => state.tanks[state.current];
+  const setStatus = msg => { statusText.textContent = msg; };
+  const anyDialogOpen = () => DIALOG_IDS.some(id => $(id).open);
+  const isPaused = () => anyDialogOpen();
+  const controlsLocked = () => state.phase !== 'aim' || state.gameOver || anyDialogOpen();
 
-  const gravity = 0.075;
-  const tankW = 34;
-  const tankH = 18;
+  function shade(hex, amt) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = clamp((n >> 16) + amt, 0, 255);
+    const g = clamp(((n >> 8) & 255) + amt, 0, 255);
+    const b = clamp((n & 255) + amt, 0, 255);
+    return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');   // 回傳 hex，才能再次傳入 shade()
+  }
 
-  function rand(min, max) { return min + Math.random() * (max - min); }
-  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function pathRoundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
 
+  // ======================================================================
+  // 地形
+  // ======================================================================
   function generateTerrain() {
-    terrain = new Array(W);
+    const t = new Array(W);
     const base = H * 0.66;
-    const amp1 = rand(45, 85);
-    const amp2 = rand(18, 38);
-    const phase1 = rand(0, Math.PI * 2);
-    const phase2 = rand(0, Math.PI * 2);
+    const amp1 = rand(45, 85), amp2 = rand(18, 38);
+    const phase1 = rand(0, TAU), phase2 = rand(0, TAU);
     for (let x = 0; x < W; x++) {
       const y = base
         + Math.sin(x / 95 + phase1) * amp1
         + Math.sin(x / 38 + phase2) * amp2
         + Math.sin(x / 210) * 35;
-      terrain[x] = Math.round(clamp(y, H * 0.42, H * 0.84));
+      t[x] = Math.round(clamp(y, H * 0.42, H * 0.84));
     }
-    // smooth
     for (let k = 0; k < 5; k++) {
-      const copy = terrain.slice();
-      for (let x = 1; x < W - 1; x++) {
-        terrain[x] = Math.round((copy[x - 1] + copy[x] + copy[x + 1]) / 3);
-      }
+      const copy = t.slice();
+      for (let x = 1; x < W - 1; x++) t[x] = Math.round((copy[x - 1] + copy[x] + copy[x + 1]) / 3);
     }
-  }
-
-  function groundY(x) {
-    x = Math.round(x);
-    if (x < 0 || x >= W) return H + 1000;
-    return terrain[x];
-  }
-
-  function placeTank(tank, x) {
-    tank.x = x;
-    const landingY = findLandingY(tank, groundY(x) - tankH);
-    tank.y = landingY ?? (groundY(x) - tankH);
-  }
-
-  function sampleTankFootXs(t) {
-    const xs = [];
-    const left = Math.round(t.x - tankW / 2 + 3);
-    const right = Math.round(t.x + tankW / 2 - 3);
-    for (let x = left; x <= right; x += 2) {
-      if (x >= 0 && x < W) xs.push(x);
-    }
-    return xs;
-  }
-
-  function contactCountAtFootY(t, footY, tolerance = 5) {
-    let count = 0;
-    for (const x of sampleTankFootXs(t)) {
-      if (Math.abs(terrain[x] - footY) <= tolerance) count++;
-    }
-    return count;
-  }
-
-  function findLandingY(t, fromY = t.y) {
-    // Scan downward from the current body position and find the first height
-    // where enough bottom contact points touch the remaining terrain. This
-    // prevents a tank from falling through nearby surviving ledges or slopes.
-    const xs = sampleTankFootXs(t);
-    if (xs.length === 0) return null;
-    const minSupportPoints = 4;
-    const startFoot = Math.max(0, Math.round(fromY + tankH));
-    for (let footY = startFoot; footY <= H + 80; footY++) {
-      let support = 0;
-      for (const x of xs) {
-        if (Math.abs(terrain[x] - footY) <= 4) support++;
-      }
-      if (support >= minSupportPoints) return footY - tankH;
-    }
-    return null;
-  }
-
-  function resetGame() {
-    cancelAnimationFrame(animId);
-    generateTerrain();
-    tanks = [
-      { name: 'Player 1', color: '#2563eb', x: 120, y: 0, alive: true, falling: false, angle: 45, power: 55, buffs: { double: false, big: false } },
-      { name: 'Player 2', color: '#dc2626', x: W - 120, y: 0, alive: true, falling: false, angle: 45, power: 55, buffs: { double: false, big: false } },
-    ];
-    placeTank(tanks[0], 125);
-    placeTank(tanks[1], W - 125);
-    current = 0;
-    turnNumber = 1;
-    updateWindForTurn(true);
-    projectile = null;
-    pendingExtraShots = 0;
-    lastShotSpec = null;
-    explosion = null;
-    treasures = [];
-    nextTreasureAt = performance.now() + 1800;
-    gameOver = false;
-    turnChanging = false;
-    winnerInfo = null;
-    windNoticeUntil = performance.now() + 2000;
-    windNoticeText = '風速已更新';
-    loadCurrentPlayerControls();
-    updateUI();
-    loop();
-  }
-
-  function saveCurrentPlayerControls() {
-    if (!tanks[current]) return;
-    tanks[current].angle = Number(angleInput.value);
-    tanks[current].power = Number(powerInput.value);
-  }
-
-  function loadCurrentPlayerControls() {
-    if (!tanks[current]) return;
-    angleInput.value = tanks[current].angle ?? 45;
-    powerInput.value = tanks[current].power ?? 55;
-  }
-
-  function updateUI() {
-    angleVal.textContent = angleInput.value;
-    powerVal.textContent = powerInput.value;
-    fireBtn.disabled = !!projectile || gameOver || tanks.some(t => t.falling);
-    if (mobileFireBtn) mobileFireBtn.disabled = fireBtn.disabled;
-    turnText.textContent = gameOver ? '遊戲結束' : `${tanks[current].name} 回合`;
-    windText.textContent = `風速：${wind > 0 ? '→' : wind < 0 ? '←' : ''} ${Math.abs(wind).toFixed(1)}`;
-    if (!gameOver && !projectile) {
-      const b = tanks[current].buffs || {};
-      const buffs = [b.double ? '雙子彈' : '', b.big ? '大子彈' : ''].filter(Boolean).join('、');
-      statusText.textContent = buffs ? `調整角度與力道後發射｜已取得：${buffs}` : '調整角度與力道後發射';
-    }
-  }
-
-  function drawSky() {
-    const grd = ctx.createLinearGradient(0, 0, 0, H);
-    grd.addColorStop(0, '#87d5ff');
-    grd.addColorStop(.58, '#d7f6ff');
-    grd.addColorStop(.581, '#f7e7bb');
-    grd.addColorStop(1, '#d7a84c');
-    ctx.fillStyle = grd;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.fillStyle = 'rgba(255,255,255,.75)';
-    drawCloud(160, 80, 1.1);
-    drawCloud(650, 105, .9);
-  }
-
-  function drawCloud(x, y, s) {
-    ctx.beginPath();
-    ctx.arc(x, y, 22*s, 0, Math.PI*2);
-    ctx.arc(x+24*s, y-8*s, 30*s, 0, Math.PI*2);
-    ctx.arc(x+55*s, y, 24*s, 0, Math.PI*2);
-    ctx.arc(x+30*s, y+10*s, 25*s, 0, Math.PI*2);
-    ctx.fill();
-  }
-
-  function scheduleNextTreasure() {
-    nextTreasureAt = performance.now() + rand(3500, 7000);
-  }
-
-  function spawnTreasure(force = false) {
-    if (!force && (gameOver || treasures.length >= 3 || performance.now() < nextTreasureAt)) return;
-    const types = [
-      { type: 'double', label: '雙', icon: '②', color: '#facc15' },
-      { type: 'big', label: '大', icon: '●', color: '#fb923c' },
-      { type: 'wind', label: '風', icon: '💨', color: '#38bdf8' },
-    ];
-    const t = types[Math.floor(Math.random() * types.length)];
-    let x = rand(140, W - 140);
-    let y = rand(70, Math.min(250, H * 0.42));
-    treasures.push({ ...t, x, y, r: 18, born: performance.now() });
-    scheduleNextTreasure();
-  }
-
-  function drawTreasures() {
-    for (const item of treasures) {
-      const bob = Math.sin((performance.now() - item.born) / 350) * 4;
-      ctx.save();
-      ctx.translate(item.x, item.y + bob);
-      ctx.fillStyle = 'rgba(15,23,42,.25)';
-      ctx.beginPath(); ctx.arc(3, 4, item.r + 3, 0, Math.PI*2); ctx.fill();
-      ctx.fillStyle = item.color;
-      ctx.beginPath(); ctx.arc(0, 0, item.r, 0, Math.PI*2); ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.fillStyle = '#111827';
-      ctx.font = item.type === 'wind' ? 'bold 19px system-ui' : 'bold 20px system-ui';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(item.icon, 0, 1);
-      ctx.font = 'bold 12px system-ui';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(item.label, 0, 31);
-      ctx.restore();
-    }
-  }
-
-  function collectTreasure(index) {
-    const item = treasures.splice(index, 1)[0];
-    if (!item || !projectile) return;
-    const owner = tanks[projectile.owner];
-    if (item.type === 'double') {
-      owner.buffs.double = true;
-      statusText.textContent = `${owner.name} 取得雙子彈：下一回合連射兩發！`;
-      playTreasureSound();
-    } else if (item.type === 'big') {
-      owner.buffs.big = true;
-      statusText.textContent = `${owner.name} 取得大子彈：下一回合威力 ×1.5！`;
-      playTreasureSound();
-    } else if (item.type === 'wind') {
-      randomizeWind();
-      showWindNotice('寶物改變風速！');
-      statusText.textContent = `${owner.name} 觸發風速干擾！`;
-    }
-  }
-
-
-  function drawTerrain() {
-    ctx.beginPath();
-    ctx.moveTo(0, H);
-    for (let x = 0; x < W; x++) ctx.lineTo(x, terrain[x]);
-    ctx.lineTo(W, H);
-    ctx.closePath();
-    ctx.fillStyle = '#8a5a24';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(0, terrain[0]);
-    for (let x = 1; x < W; x++) ctx.lineTo(x, terrain[x]);
-    ctx.lineTo(W, H);
-    ctx.lineTo(0, H);
-    ctx.closePath();
-    ctx.fillStyle = '#3f8f3d';
-    ctx.fill();
-
-    ctx.strokeStyle = '#1f6b2e';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    for (let x = 0; x < W; x++) {
-      if (x === 0) ctx.moveTo(x, terrain[x]);
-      else ctx.lineTo(x, terrain[x]);
-    }
-    ctx.stroke();
-  }
-
-  function drawTank(t, idx) {
-    if (!t.alive) return;
-    const cx = t.x, y = t.y;
-    ctx.save();
-    ctx.translate(cx, y);
-    ctx.fillStyle = t.color;
-    roundRect(ctx, -tankW/2, 5, tankW, 13, 6, true);
-    ctx.fillStyle = shade(t.color, -20);
-    roundRect(ctx, -16, 0, 32, 13, 8, true);
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(-18, 15, 36, 5);
-
-    if (idx === current && !projectile && !gameOver) {
-      const angle = getShotAngleRadians(t);
-      ctx.strokeStyle = '#111827';
-      ctx.lineWidth = 5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(0, 3);
-      ctx.lineTo(Math.cos(angle) * 31, Math.sin(angle) * 31);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    ctx.fillStyle = 'rgba(0,0,0,.55)';
-    ctx.font = '13px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText(t.name, t.x, t.y - 8);
-  }
-
-  function roundRect(ctx, x, y, w, h, r, fill) {
-    ctx.beginPath();
-    ctx.moveTo(x+r, y);
-    ctx.arcTo(x+w, y, x+w, y+h, r);
-    ctx.arcTo(x+w, y+h, x, y+h, r);
-    ctx.arcTo(x, y+h, x, y, r);
-    ctx.arcTo(x, y, x+w, y, r);
-    if (fill) ctx.fill();
-  }
-
-  function shade(hex, amt) {
-    const n = parseInt(hex.slice(1), 16);
-    let r = (n >> 16) + amt, g = ((n >> 8) & 255) + amt, b = (n & 255) + amt;
-    r = clamp(r,0,255); g = clamp(g,0,255); b = clamp(b,0,255);
-    return `rgb(${r},${g},${b})`;
-  }
-
-  function getShotAngleRadians(t) {
-    let deg = Number(angleInput.value);
-    // Player 1 faces right; Player 2 faces left. Same slider is intuitive for both.
-    if (t === tanks[0]) return -deg * Math.PI / 180;
-    return -(180 - deg) * Math.PI / 180;
-  }
-
-  function fire() {
-    if (projectile || gameOver || turnChanging || tanks.some(t => t.falling)) return;
-    turnChanging = false;
-    saveCurrentPlayerControls();
-    const t = tanks[current];
-    const angle = getShotAngleRadians(t);
-    const power = Number(powerInput.value) / 7.2;
-    const big = !!t.buffs.big;
-    const double = !!t.buffs.double;
-    t.buffs.big = false;
-    t.buffs.double = false;
-    pendingExtraShots = double ? 1 : 0;
-    lastShotSpec = { owner: current, angle, power, big };
-    createProjectileFromSpec(lastShotSpec);
-    statusText.textContent = double ? '雙子彈發射：第 1 發！' : (big ? '大子彈發射！' : '砲彈飛行中...');
-    playShootSound();
-    updateUI();
-  }
-
-  function createProjectileFromSpec(spec) {
-    const t = tanks[spec.owner];
-    projectile = {
-      x: t.x + Math.cos(spec.angle) * 34,
-      y: t.y + 5 + Math.sin(spec.angle) * 34,
-      vx: Math.cos(spec.angle) * spec.power,
-      vy: Math.sin(spec.angle) * spec.power,
-      r: spec.big ? 8 : 5,
-      owner: spec.owner,
-      color: t.color,
-      life: 0,
-      big: spec.big,
-      explosionRadius: spec.big ? 69 : 46,
-      tankHitRadius: spec.big ? 78 : 52,
-    };
-  }
-
-  function launchPendingExtraShot() {
-    if (pendingExtraShots <= 0 || !lastShotSpec || gameOver) return false;
-    pendingExtraShots--;
-    createProjectileFromSpec(lastShotSpec);
-    statusText.textContent = '雙子彈發射：第 2 發！';
-    playShootSound();
-    return true;
-  }
-
-  function updateProjectile() {
-    if (!projectile) return;
-    for (let step = 0; step < 1; step++) {
-      projectile.x += projectile.vx;
-      projectile.y += projectile.vy;
-      projectile.vx += wind * 0.00075;
-      projectile.vy += gravity;
-      projectile.life++;
-
-      if (projectile.x < -30 || projectile.x > W + 30 || projectile.y > H + 80) {
-        projectile = null;
-        if (launchPendingExtraShot()) return;
-        finishShotAfterSettling(250);
-        return;
-      }
-
-      for (let i = treasures.length - 1; i >= 0; i--) {
-        const item = treasures[i];
-        if (Math.hypot(projectile.x - item.x, projectile.y - item.y) <= projectile.r + item.r + 3) {
-          collectTreasure(i);
-        }
-      }
-
-      const x = Math.round(projectile.x);
-      if (x >= 0 && x < W && projectile.y >= terrain[x]) {
-        explode(projectile.x, projectile.y, projectile.explosionRadius || 46);
-        projectile = null;
-        return;
-      }
-
-      for (const [i, tank] of tanks.entries()) {
-        if (!tank.alive) continue;
-        const dx = projectile.x - tank.x;
-        const dy = projectile.y - (tank.y + tankH / 2);
-        if (Math.hypot(dx, dy) < 24 && projectile.life > 8) {
-          explode(projectile.x, projectile.y, projectile.tankHitRadius || 52);
-          projectile = null;
-          return;
-        }
-      }
-    }
-  }
-
-  function explode(cx, cy, radius) {
-    explosion = { x: cx, y: cy, r: 0, max: radius, alpha: 1 };
-    carveTerrain(cx, cy, radius);
-    statusText.textContent = '爆炸！地形被破壞';
-    playExplosionSound();
-    setTimeout(() => {
-      checkFalling();
-      if (!gameOver && !tanks.some(t => t.falling)) {
-        if (!launchPendingExtraShot()) finishShotAfterSettling(250);
-      }
-    }, 500);
+    state.terrain = t;
+    state.terrainDirty = true;
   }
 
   function carveTerrain(cx, cy, radius) {
@@ -610,312 +532,1606 @@
       const dx = x - cx;
       const inside = radius * radius - dx * dx;
       if (inside < 0) continue;
-      const topOfCrater = cy + Math.sqrt(inside);
-      if (topOfCrater > terrain[x]) {
-        terrain[x] = Math.min(H + 80, Math.round(topOfCrater));
-      }
+      const craterBottom = cy + Math.sqrt(inside);
+      if (craterBottom > state.terrain[x]) state.terrain[x] = Math.min(H + 80, Math.round(craterBottom));
+    }
+    state.terrainDirty = true;
+  }
+
+  function sampleTankFootXs(t) {
+    const xs = [];
+    const left = Math.round(t.x - TANK_W / 2 + 3);
+    const right = Math.round(t.x + TANK_W / 2 - 3);
+    for (let x = left; x <= right; x += 2) if (x >= 0 && x < W) xs.push(x);
+    return xs;
+  }
+
+  /** 戰車底下最高的地面（任何一點有支撐就站得住）；完全懸空回傳 null。 */
+  function findLandingY(t) {
+    const surfaces = sampleTankFootXs(t).map(x => state.terrain[x]).filter(y => y < H);
+    return surfaces.length ? Math.min(...surfaces) - TANK_H : null;
+  }
+
+  function placeTank(t, x) {
+    t.x = x;
+    const ground = x >= 0 && x < W ? state.terrain[Math.round(x)] : H + 1000;
+    t.y = findLandingY(t) ?? ground - TANK_H;
+  }
+
+  // ======================================================================
+  // 對戰紀錄（只存在本機 localStorage，不上傳）
+  // ======================================================================
+  const history = { ok: true, list: [] };
+  const isModel = v => v === 1 || v === 2;
+
+  function loadHistory() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      if (!Array.isArray(raw)) return;
+      history.list = raw
+        .filter(r => r && typeof r === 'object'
+          && ['A', 'B', 'draw'].includes(r.winner)
+          && Number.isSafeInteger(r.turns) && r.turns > 0)
+        .slice(0, HISTORY_LIMIT)
+        .map(r => ({
+          winner: r.winner,
+          turns: r.turns,
+          modelA: isModel(r.modelA) ? r.modelA : null,
+          modelB: isModel(r.modelB) ? r.modelB : null,
+        }));
+    } catch (e) {
+      history.ok = false;
     }
   }
 
-  function checkFalling() {
-    for (const tank of tanks) {
-      if (!tank.alive) continue;
-      const landingY = findLandingY(tank, tank.y);
-      if (landingY == null || landingY > H + 20) {
-        tank.falling = true;
-        tank.vy = 0;
-        statusText.textContent = `${tank.name} 腳下被挖空，開始掉落！`;
-      } else if (landingY > tank.y + 3) {
-        tank.falling = true;
-        tank.vy = 0;
-        tank.targetY = landingY;
-        statusText.textContent = `${tank.name} 腳下被挖空，往下掉落！`;
-      } else {
-        tank.falling = false;
-        tank.targetY = null;
-        tank.y = landingY;
-      }
+  function saveHistory() {
+    try {
+      if (history.list.length) localStorage.setItem(HISTORY_KEY, JSON.stringify(history.list));
+      else localStorage.removeItem(HISTORY_KEY);
+      history.ok = true;
+    } catch (e) {
+      history.ok = false;
     }
+  }
+
+  function recordMatch(winner) {
+    if (state.historySaved) return;
+    state.historySaved = true;
+    history.list.unshift({
+      winner: winner ? (winner.index === 0 ? 'A' : 'B') : 'draw',
+      turns: state.turnNumber,
+      modelA: state.tanks[0].model,
+      modelB: state.tanks[1].model,
+    });
+    history.list = history.list.slice(0, HISTORY_LIMIT);
+    saveHistory();
+  }
+
+  function clearHistory() {
+    history.list = [];
+    saveHistory();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const rows = $('historyRows');
+    rows.replaceChildren();
+    if (!history.list.length) {
+      const td = rows.insertRow().insertCell();
+      td.colSpan = 4;
+      td.textContent = '尚無已完成的對戰紀錄';
+    }
+    history.list.forEach((r, i) => {
+      const tr = rows.insertRow();
+      const resultFor = side => r.winner === 'draw' ? '平手' : r.winner === side ? '勝' : '負';
+      const cells = [i === 0 ? '最新' : String(i + 1), resultFor('A'), resultFor('B'), String(r.turns)];
+      cells.forEach((text, j) => {
+        const td = tr.insertCell();
+        td.textContent = text;
+        if (j !== 1 && j !== 2) return;
+        td.className = text === '平手' ? 'drawResult' : text === '勝' ? (j === 1 ? 'winA' : 'winB') : '';
+        const model = j === 1 ? r.modelA : r.modelB;
+        const label = document.createElement('small');
+        label.className = 'historyTank';
+        label.textContent = model ? MODELS[model].short : '未記錄';
+        td.append(label);
+      });
+    });
+    $('historyClear').disabled = !history.list.length;
+    $('historyStorage').textContent = history.ok
+      ? '最近五場 · 只儲存在本機瀏覽器'
+      : '瀏覽器儲存不可用，目前僅保留本次開啟期間的紀錄。';
+  }
+
+  function showHistory() {
+    renderHistory();
+    $('historyTitle').textContent = state.gameOver ? '對戰結束 · 最近五場' : '▤ 對戰紀錄';
+    $('historySummary').textContent = state.gameOver
+      ? `${state.winnerInfo.name === '平手' ? '本場平手' : state.winnerInfo.name + ' 獲勝！'} · ${state.turnNumber} 回合`
+      : '';
+    $('historyRestart').classList.toggle('hidden', !state.gameOver);
+    if (!$('history').open) $('history').showModal();
     updateUI();
   }
 
-  function supportedAmount(t) {
-    return contactCountAtFootY(t, t.y + tankH, 5);
+  // ======================================================================
+  // 開局 / 回合
+  // ======================================================================
+  function resetClouds() {
+    state.clouds = Array.from({ length: 5 }, (_, i) => i * CLOUD_SPAN / 5 - CLOUD_MARGIN);
+    resetMotes();
   }
 
-  function updateFallingTanks() {
-    let any = false;
-    for (const t of tanks) {
-      if (!t.alive || !t.falling) continue;
-      any = true;
-      t.vy = Math.min((t.vy || 0) + 0.28, 5.2);
-      const nextY = t.y + t.vy;
-      const landingY = findLandingY(t, t.y);
-      if (landingY != null && landingY <= nextY + 1) {
-        t.y = landingY;
-        t.falling = false;
-        t.vy = 0;
-        t.targetY = null;
-        statusText.textContent = `${t.name} 落到剩餘地形上。`;
-        if (!gameOver && !tanks.some(o => o.falling)) {
-          if (!launchPendingExtraShot()) finishShotAfterSettling(300);
-        }
-        continue;
-      }
-      t.y = nextY;
-      if (t.y + tankH >= H) {
-        t.y = H - tankH;
-        t.alive = false;
-        gameOver = true;
-        const winner = tanks.find(o => o !== t);
-        winnerInfo = { name: winner.name, color: winner.color };
-        statusText.textContent = `${winner.name} 獲勝！`;
-        turnText.textContent = '遊戲結束';
-        playWinSound();
-      }
-    }
-    if (!any) return;
+  function resetGame() {
+    resolveScene();
+    paintStaticLayers();
+    generateTerrain();
+    resetClouds();
+    Object.assign(state, {
+      phase: 'aim', wait: 0, mode: $('windMode').value,
+      shots: [], blasts: [], particles: [], treasures: [],
+      flash: 0, shake: 0, toastUntil: 0, clock: 0,
+      current: 0, turnNumber: 1,
+      pendingExtraShots: 0, lastShotSpec: null,
+      gameOver: false, winnerInfo: null, historySaved: false,
+      nextTreasureAt: 1800, craters: [],
+    });
+    state.tanks = TEAMS.map((team, i) => ({
+      ...team, index: i, x: 0, y: 0, vy: 0,
+      alive: true, falling: false, angle: 45, power: 55,
+      model: selected[i], ammo: 0, weapon: 1,
+      buffs: { double: false, big: false },
+    }));
+    placeTank(state.tanks[0], 125);
+    placeTank(state.tanks[1], W - 125);
+    setStatus('準備射擊');
+    updateWindForTurn(true);
+    loadCurrentPlayerControls();
     updateUI();
   }
 
-  function randomizeWind() {
-    const old = wind;
-    wind = rand(-70, 70);
-    if (Math.abs(wind) < 8) wind = 0;
-    return Math.abs(old - wind) > 0.1;
+  function saveCurrentPlayerControls() {
+    const t = currentTank();
+    if (!t) return;
+    t.angle = Number(angleInput.value);
+    t.power = Number(powerInput.value);
   }
 
-  function showWindNotice(prefix = '風速改變') {
-    windNoticeUntil = performance.now() + 2000;
-    windNoticeText = `${prefix}：${wind > 0 ? '→' : wind < 0 ? '←' : ''} ${Math.abs(wind).toFixed(1)}`;
-    playWindSound();
-  }
-
-  function updateWindForTurn(force = false) {
-    const mode = windModeInput.value;
-    let changed = false;
-    if (mode === 'easy') {
-      changed = wind !== 0;
-      wind = 0;
-    } else if (mode === 'hard') {
-      changed = randomizeWind();
-    } else {
-      // 中等：第 1 回合先產生風速，之後每 3 回合改變一次。
-      if (force || turnNumber === 1 || (turnNumber - 1) % 3 === 0) changed = randomizeWind();
-    }
-    if (changed || force) showWindNotice();
-  }
-
-  function finishShotAfterSettling(delay = 250) {
-    if (turnChanging || gameOver) return;
-    turnChanging = true;
-    setTimeout(() => {
-      turnChanging = false;
-      if (!gameOver && !projectile && !tanks.some(t => t.falling)) nextTurn();
-    }, delay);
+  function loadCurrentPlayerControls() {
+    const t = currentTank();
+    if (!t) return;
+    angleInput.value = t.angle;
+    powerInput.value = t.power;
   }
 
   function nextTurn() {
-    if (gameOver || projectile || tanks.some(t => t.falling)) return;
+    if (state.gameOver || state.shots.length || state.tanks.some(t => t.falling)) return;
     saveCurrentPlayerControls();
-    current = 1 - current;
-    turnNumber++;
+    state.phase = 'aim';
+    state.current = 1 - state.current;
+    state.turnNumber++;
     updateWindForTurn(false);
     loadCurrentPlayerControls();
-    statusText.textContent = `${tanks[current].name} 的回合`;
+    setStatus(`${currentTank().name} 的回合`);
     updateUI();
   }
 
-  function updateExplosion() {
-    if (!explosion) return;
-    explosion.r += 4.5;
-    explosion.alpha -= 0.045;
-    if (explosion.r >= explosion.max || explosion.alpha <= 0) explosion = null;
+  // ======================================================================
+  // 風
+  // ======================================================================
+  function randomizeWind() {
+    const old = state.wind;
+    state.wind = rand(-WIND_MAX, WIND_MAX);
+    if (Math.abs(state.wind) < WIND_DEADZONE) state.wind = 0;
+    return Math.abs(old - state.wind) > 0.1;
   }
 
-  function drawProjectile() {
-    if (!projectile) return;
-    ctx.fillStyle = projectile.color || '#111827';
-    ctx.beginPath();
-    ctx.arc(projectile.x, projectile.y, projectile.r, 0, Math.PI*2);
-    ctx.fill();
-    ctx.strokeStyle = '#111827';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+  function windLabel() {
+    const w = state.wind;
+    return `${w > 0 ? '→' : w < 0 ? '←' : '○'} ${Math.abs(w).toFixed(1)}`;
   }
 
-  function drawExplosion() {
-    if (!explosion) return;
+  function showWindNotice(prefix = '風速改變') {
+    state.windNoticeUntil = state.clock + 2000;
+    state.windNoticeText = `${prefix}：${windLabel()}`;
+    playWindSound();
+  }
+
+  function updateWindForTurn(force) {
+    let changed = false;
+    if (state.mode === 'easy') {
+      changed = state.wind !== 0;
+      state.wind = 0;
+    } else if (state.mode === 'hard') {
+      changed = randomizeWind();
+    } else if (force || (state.turnNumber - 1) % 3 === 0) {
+      // 中等：第 1 回合產生風速，之後每 3 回合改變一次
+      changed = randomizeWind();
+    }
+    if (force) showWindNotice('本局風速');
+    else if (changed) showWindNotice();
+  }
+
+  function advanceClouds() {
+    // 每單位風速約 0.65 px/秒，三層略有深度差
+    for (let i = 0; i < state.clouds.length; i++) {
+      const dx = state.wind * 0.65 * (0.8 + (i % 3) * 0.2) / 60;
+      state.clouds[i] = ((state.clouds[i] + dx + CLOUD_MARGIN) % CLOUD_SPAN + CLOUD_SPAN) % CLOUD_SPAN - CLOUD_MARGIN;
+    }
+  }
+
+  // ======================================================================
+  // 寶物
+  // ======================================================================
+  const treasureBob = item => Math.sin((state.clock - item.born) / 350) * 4;
+
+  function spawnTreasure() {
+    if (state.treasures.length >= MAX_TREASURES || state.clock < state.nextTreasureAt) return;
+    const pool = state.mode === 'easy' ? TREASURE_TYPES.filter(t => t.type !== 'wind') : TREASURE_TYPES;
+    const kind = pool[Math.floor(Math.random() * pool.length)];
+    state.treasures.push({
+      ...kind,
+      x: rand(140, W - 140),
+      y: rand(70, Math.min(250, H * 0.42)),
+      r: 18,
+      born: state.clock,
+    });
+    state.nextTreasureAt = state.clock + rand(3500, 7000);
+  }
+
+  function collectTreasuresAlong(p) {
+    for (let i = state.treasures.length - 1; i >= 0; i--) {
+      const item = state.treasures[i];
+      if (Math.hypot(p.x - item.x, p.y - item.y - treasureBob(item)) <= p.r + item.r + 3) collectTreasure(i, p.owner);
+    }
+  }
+
+  function collectTreasure(index, ownerIndex) {
+    const [item] = state.treasures.splice(index, 1);
+    if (!item) return;
+    const owner = state.tanks[ownerIndex];
+    const names = { double: '雙子彈', big: '大子彈', special: '特殊彈藥 +1', wind: '風速干擾' };
+    state.toast = `${owner.name} 取得${names[item.type]}！`;
+    state.toastUntil = state.clock + 1800;
+    burst(item.x, item.y, item.color, 18);
+
+    if (item.type === 'double') {
+      owner.buffs.double = true;
+      setStatus(`${owner.name} 取得雙子彈：下一回合連射兩發！`);
+      playTreasureSound();
+    } else if (item.type === 'big') {
+      owner.buffs.big = true;
+      setStatus(`${owner.name} 取得大子彈：下一回合威力 ×1.5！`);
+      playTreasureSound();
+    } else if (item.type === 'special') {
+      owner.ammo++;
+      setStatus(`${owner.name} 特殊彈藥 +1（庫存 ${owner.ammo}）`);
+      playTreasureSound();
+    } else if (item.type === 'wind') {
+      randomizeWind();
+      showWindNotice('寶物改變風速');
+      setStatus(`${owner.name} 觸發風速干擾！`);
+    }
+    updateUI();
+  }
+
+  // ======================================================================
+  // 射擊
+  // ======================================================================
+  /** 玩家 A 面向右、玩家 B 面向左；兩人用同一個滑桿方向。 */
+  function getShotAngle(t) {
+    return t.index === 0 ? -t.angle * Math.PI / 180 : -(180 - t.angle) * Math.PI / 180;
+  }
+
+  function fire() {
+    if (controlsLocked()) return;
+    saveCurrentPlayerControls();
+    const t = currentTank();
+    const { big, double } = t.buffs;
+    t.buffs.big = false;
+    t.buffs.double = false;
+    state.pendingExtraShots = double ? 1 : 0;
+
+    const model = t.weapon === 2 && t.ammo > 0 ? t.model : 0;   // 0 = S1 基本砲彈
+    if (model) {
+      t.ammo--;
+      if (t.ammo === 0) t.weapon = 1;
+    }
+    state.lastShotSpec = {
+      owner: state.current,
+      angle: getShotAngle(t),
+      power: Number(powerInput.value) / POWER_DIVISOR,
+      big, model,
+    };
+    createShots(state.lastShotSpec);
+    setStatus(double ? '雙子彈發射：第 1 發！' : big ? '大子彈發射！' : '砲彈飛行中...');
+    playShootSound();
+    updateUI();
+  }
+
+  function createShots(spec) {
+    state.phase = 'flight';
+    state.flash = 9;
+    const t = state.tanks[spec.owner];
+    const offsets = spec.model === 1 ? [-12, -6, 0, 6, 12] : [0];
+    const sizeScale = spec.model === 1 ? 0.45 : spec.model === 2 ? 0.9 : 1;
+    const bigScale = spec.big ? BIG_MULT : 1;
+    const baseR = spec.model === 1 ? 3.5 : spec.model === 2 ? 7 : 5;
+    state.shots = offsets.map(deg => {
+      const a = spec.angle + deg * Math.PI / 180;
+      return {
+        x: t.x + Math.cos(a) * BARREL_LEN,
+        y: t.y + 5 + Math.sin(a) * BARREL_LEN,
+        vx: Math.cos(a) * spec.power,
+        vy: Math.sin(a) * spec.power,
+        r: baseR * bigScale,
+        owner: spec.owner,
+        color: t.color,
+        model: spec.model,
+        life: 0, trail: [], rolling: false, rollTicks: 0,
+        explosionRadius: BASE_BLAST_RADIUS * sizeScale * bigScale,
+        tankHitRadius: BASE_TANK_HIT_RADIUS * sizeScale * bigScale,
+      };
+    });
+  }
+
+  function launchPendingExtraShot() {
+    if (state.pendingExtraShots <= 0 || !state.lastShotSpec || state.gameOver) return false;
+    state.pendingExtraShots--;
+    createShots(state.lastShotSpec);
+    setStatus('雙子彈發射：第 2 發！');
+    playShootSound();
+    return true;
+  }
+
+  function rollShot(p) {
+    p.rollTicks++;
+    const x = clamp(Math.round(p.x), 0, W - 1);
+    const left = state.terrain[Math.max(0, x - 3)];
+    const right = state.terrain[Math.min(W - 1, x + 3)];
+    const slope = clamp((right - left) / 6, -2, 2);
+    p.vx = clamp((p.vx + slope * 0.12) * 0.985, -7, 7);
+    p.x += p.vx;
+    const nx = Math.round(p.x);
+    if (nx >= 0 && nx < W) {
+      const floor = state.terrain[nx] - p.r;
+      if (floor > p.y + 3) { p.rolling = false; p.vy = 0; }   // 滾下懸崖
+      else p.y = floor;
+    }
+  }
+
+  /** 回傳 true 表示砲彈已爆炸、應移除。 */
+  function resolveImpact(p) {
+    const x = Math.round(p.x);
+    const touching = x >= 0 && x < W && p.y + (p.model === 2 ? p.r : 0) >= state.terrain[x];
+
+    if (p.model === 2) {
+      if (touching && !p.rolling) {
+        p.rolling = true;
+        p.rollTicks = Math.max(1, p.rollTicks);
+        p.y = state.terrain[x] - p.r;
+        p.vx = clamp(p.vx * 0.75, -7, 7);
+        p.vy = 0;
+        setStatus('滾球移動中…');
+      }
+      if (p.rollTicks >= ROLL_FUSE_TICKS) {
+        explode(p.x, p.y + p.r, p.explosionRadius);
+        return true;
+      }
+      return false;
+    }
+
+    if (touching) {
+      explode(p.x, p.y, p.explosionRadius);
+      return true;
+    }
+    const hitTank = p.life > SELF_HIT_GRACE_TICKS && state.tanks.some(t =>
+      t.alive && Math.hypot(p.x - t.x, p.y - t.y - TANK_H / 2) < TANK_HIT_DIST);
+    if (hitTank) {
+      explode(p.x, p.y, p.tankHitRadius);
+      return true;
+    }
+    return false;
+  }
+
+  function updateShots() {
+    const survivors = [];
+    for (const p of state.shots) {
+      p.life++;
+      p.trail.push({ x: p.x, y: p.y });
+      if (p.trail.length > 24) p.trail.shift();
+
+      if (p.rolling) {
+        rollShot(p);
+      } else {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx += state.wind * WIND_ACCEL;
+        p.vy += GRAVITY;
+        if (p.rollTicks > 0) p.rollTicks++;   // 滾球飛離地面時引信繼續倒數
+      }
+
+      if (p.x < -30 || p.x > W + 30 || p.y > H + 80 || p.life > MAX_SHOT_TICKS) continue;
+      collectTreasuresAlong(p);
+      if (resolveImpact(p)) continue;
+      survivors.push(p);
+    }
+    state.shots = survivors;
+    if (!survivors.length) {
+      state.phase = 'impact';
+      state.wait = 30;
+    }
+  }
+
+  function explode(cx, cy, radius) {
+    state.blasts.push({ x: cx, y: cy, r: 0, max: radius, alpha: 1, age: 0 });
+    carveTerrain(cx, cy, radius);
+    state.craters.push({ x: cx, y: cy, r: radius });
+    if (state.craters.length > 60) state.craters.shift();
+    burst(cx, cy, '#ffd27a', 22);
+    debris(cx, cy, Math.round(10 + radius / 4));
+    smoke(cx, cy, Math.round(7 + radius / 5));
+    if (!reduceMotion) state.shake = Math.max(state.shake, Math.min(14, radius / 5));
+    setStatus('爆炸！地形被破壞');
+    playExplosionSound();
+  }
+
+  // ======================================================================
+  // 掉落與勝負
+  // ======================================================================
+  function checkFalling() {
+    for (const t of state.tanks) {
+      if (!t.alive) continue;
+      const landingY = findLandingY(t);
+      if (landingY == null || landingY > H + 20 || landingY > t.y + 3) {
+        t.falling = true;
+        t.vy = 0;
+        setStatus(`${t.name} 腳下被挖空，往下掉落！`);
+      } else {
+        t.falling = false;
+        t.y = landingY;
+      }
+    }
+    updateUI();
+  }
+
+  function updateFallingTanks() {
+    for (const t of state.tanks) {
+      if (!t.alive || !t.falling) continue;
+      t.vy = Math.min(t.vy + FALL_ACCEL, FALL_MAX);
+      const next = t.y + t.vy;
+      const land = findLandingY(t);
+      if (land !== null && land <= next && land + TANK_H < H) {
+        t.y = land;
+        t.falling = false;
+        t.vy = 0;
+        burst(t.x, t.y + TANK_H, '#c7a17a', 12);
+        continue;
+      }
+      t.y = next;
+      if (t.y + TANK_H >= H) {
+        t.y = H - TANK_H;
+        t.alive = false;
+        t.falling = false;
+      }
+    }
+    if (state.tanks.some(t => !t.alive) && !state.tanks.some(t => t.falling)) endGame();
+  }
+
+  function endGame() {
+    const winner = state.tanks.find(t => t.alive);
+    state.gameOver = true;
+    state.phase = 'over';
+    state.winnerInfo = winner ? { name: winner.name, color: winner.color } : { name: '平手', color: '#fbbf24' };
+    setStatus(winner ? `${winner.name} 獲勝！` : '雙方同時墜落');
+    recordMatch(winner);
+    playWinSound();
+    updateUI();
+    showHistory();
+  }
+
+  // ======================================================================
+  // 特效
+  // ======================================================================
+  function burst(x, y, c, n) {
+    for (let i = 0; i < n; i++) {
+      state.particles.push({ kind: 'spark', x, y, c, vx: rand(-4, 4), vy: rand(-5, 1), r: rand(1, 3.2), life: 34, maxLife: 34 });
+    }
+  }
+
+  function debris(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      const life = Math.round(rand(50, 80));
+      state.particles.push({
+        kind: 'debris', x, y, c: i % 3 ? '#5b4331' : '#8a6a48',
+        vx: rand(-5, 5), vy: rand(-7, -1.5), r: rand(1.2, 3.2),
+        rot: rand(0, TAU), vr: rand(-0.3, 0.3), life, maxLife: life,
+      });
+    }
+  }
+
+  function smoke(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      const life = Math.round(rand(55, 95));
+      state.particles.push({
+        kind: 'smoke', x: x + rand(-10, 10), y: y + rand(-8, 4), c: i % 2 ? '#4f463d' : '#776b5c',
+        vx: rand(-1.2, 1.2), vy: rand(-1.7, -0.4), r: rand(5, 11), life, maxLife: life,
+      });
+    }
+  }
+
+  function resetMotes() {
+    state.motes = Array.from({ length: 36 }, () => ({
+      x: rand(0, W), y: rand(60, H - 60), r: rand(0.6, 1.7), s: rand(0.5, 1.5), ph: rand(0, TAU),
+    }));
+  }
+
+  function updateEffects() {
+    for (const e of state.blasts) { e.r += 4.5; e.alpha -= 0.045; e.age++; }
+    state.blasts = state.blasts.filter(e => e.age < 18 || (e.r < e.max && e.alpha > 0));
+    state.flash = Math.max(0, state.flash - 1);
+    state.shake = state.shake > 0.3 ? state.shake * 0.86 : 0;
+    for (const p of state.particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.kind === 'smoke') { p.vx = p.vx * 0.96 + state.wind * 0.0004; p.vy *= 0.97; p.r += 0.25; }
+      else if (p.kind === 'debris') { p.vy += 0.22; p.rot += p.vr; }
+      else p.vy += 0.13;
+      p.life--;
+    }
+    state.particles = state.particles.filter(p => p.life > 0);
+    for (const m of state.motes) {
+      m.x += state.wind * 0.012 * m.s + 0.06 * m.s;
+      m.y += Math.sin(state.clock / 900 + m.ph) * 0.15;
+      if (m.x > W + 5) m.x = -5; else if (m.x < -5) m.x = W + 5;
+    }
+  }
+
+  // ======================================================================
+  // 主迴圈（固定步長；開著對話框時暫停）
+  // ======================================================================
+  function tick() {
+    if (isPaused()) return;
+    state.clock += TICK_MS;
+    advanceClouds();
+    if (!state.gameOver) {
+      spawnTreasure();
+      if (state.phase === 'flight') {
+        updateShots();
+      } else if (state.phase === 'impact') {
+        if (--state.wait <= 0) { checkFalling(); state.phase = 'settle'; state.wait = 18; }
+      } else if (state.phase === 'settle') {
+        updateFallingTanks();
+        if (!state.gameOver && !state.tanks.some(t => t.falling) && --state.wait <= 0) {
+          if (!launchPendingExtraShot()) nextTurn();
+        }
+      }
+    }
+    updateEffects();
+  }
+
+  let lastTime = 0, accumulator = 0;
+  function loop(now) {
+    if (!lastTime) lastTime = now;
+    accumulator += Math.min(100, now - lastTime);
+    lastTime = now;
+    while (accumulator >= TICK_MS) { tick(); accumulator -= TICK_MS; }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // ======================================================================
+  // 畫布尺寸（支援高解析度螢幕，並依顯示大小放大戰車與文字）
+  // ======================================================================
+  const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK TC", monospace';
+  const AMBER = '#f5b841';
+  const view = { scale: 1, display: 1, sprite: 1, ui: 1, label: 13 };
+  const layers = { sky: document.createElement('canvas'), hills: document.createElement('canvas'), ground: document.createElement('canvas') };
+
+  function resizeCanvas() {
+    const cssW = canvas.getBoundingClientRect().width || W;
+    const dpr = window.devicePixelRatio || 1;
+    const backing = clamp(cssW / W * dpr, 0.5, 3);
+    const bw = Math.round(W * backing), bh = Math.round(H * backing);
+    view.display = cssW / W;
+    view.sprite = clamp(0.5 / view.display, 1.15, 1.4);  // 放大戰車外觀以看清細節（不影響判定）
+    view.ui = clamp(0.6 / view.display, 1, 1.6);          // 提示框與倒數文字
+    view.label = clamp(10 / view.display, 12, 26);        // 名牌至少約 10 CSS px
+    if (canvas.width === bw && canvas.height === bh) return;
+    canvas.width = bw;
+    canvas.height = bh;
+    view.scale = bw / W;
+    for (const layer of Object.values(layers)) { layer.width = bw; layer.height = bh; }
+    paintStaticLayers();
+    state.terrainDirty = true;
+  }
+
+  function layerContext(layer) {
+    const c = layer.getContext('2d');
+    c.setTransform(view.scale, 0, 0, view.scale, 0, 0);
+    c.clearRect(0, 0, W, H);
+    return c;
+  }
+
+  /** 固定種子的亂數：背景每次重畫都長一樣。 */
+  function seeded(seed) {
+    return () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ----------------------------------------------------------------------
+  // 場景時段：同一片沙漠，不同光線
+  // ----------------------------------------------------------------------
+  const SCENES = {
+    day: {
+      label: '白天',
+      sky: [[0, '#6d8fae'], [0.42, '#b9b6a3'], [0.6, '#e0cba0'], [1, '#e8d2a6']],
+      sun: { x: 800, y: 92, r: 20, core: '#fffdf5', glowR: 280,
+        glow: ['rgba(255,252,238,.95)', 'rgba(255,246,220,.6)', 'rgba(255,232,190,.18)', 'rgba(255,232,190,0)'] },
+      moon: false, stars: 0,
+      haze: 'rgba(236,216,180,.5)', heat: 'rgba(232,210,170,.28)',
+      far: '#c6af8d', ruins: '#8f7759', mid: '#a98f6d', windows: 'rgba(226,206,166,.5)', litWindows: 0,
+      rock: ['#caa36c', '#a87f52', '#7a5a3d', '#4d3829'],
+      strataLight: 'rgba(255,226,182,.07)', strataDark: 'rgba(70,45,25,.09)', strataLine: 'rgba(55,35,20,.22)',
+      pebble: 'rgba(70,50,34,.7)', pebbleHi: 'rgba(255,230,190,.22)',
+      underShade: 'rgba(70,46,28,.45)', crust: '#ead29f',
+      streak: 'rgba(255,246,228,.32)', mote: 'rgba(246,230,198,.55)',
+      tankTint: null, tankAmt: 0, shadow: 'rgba(35,22,12,.35)',
+    },
+    dusk: {
+      label: '傍晚',
+      sky: [[0, '#2c365f'], [0.28, '#6a4a6f'], [0.5, '#c8674a'], [0.62, '#f09a55'], [1, '#f5bd78']],
+      sun: { x: 830, y: 298, r: 34, core: '#ffe6b0', glowR: 380,
+        glow: ['rgba(255,220,150,.95)', 'rgba(255,170,90,.55)', 'rgba(255,120,60,.2)', 'rgba(255,120,60,0)'] },
+      moon: false, stars: 0,
+      haze: 'rgba(255,165,105,.42)', heat: 'rgba(255,150,95,.22)',
+      far: '#93645a', ruins: '#4f3436', mid: '#744d44', windows: 'rgba(255,170,110,.55)', litWindows: 0.25,
+      rock: ['#c4875a', '#955f40', '#62402e', '#35231a'],
+      strataLight: 'rgba(255,200,150,.07)', strataDark: 'rgba(60,28,18,.1)', strataLine: 'rgba(50,25,15,.25)',
+      pebble: 'rgba(52,30,20,.7)', pebbleHi: 'rgba(255,190,140,.22)',
+      underShade: 'rgba(60,28,18,.5)', crust: '#ffbf78',
+      streak: 'rgba(255,186,140,.36)', mote: 'rgba(255,200,150,.5)',
+      tankTint: '#ff8a4a', tankAmt: 0.16, shadow: 'rgba(40,15,8,.45)',
+    },
+    night: {
+      label: '夜晚',
+      sky: [[0, '#050916'], [0.4, '#0f1934'], [0.62, '#1c2848'], [1, '#283250']],
+      sun: { x: 770, y: 96, r: 17, core: '#e8eef9', glowR: 210,
+        glow: ['rgba(225,235,255,.75)', 'rgba(180,200,255,.25)', 'rgba(150,170,230,.07)', 'rgba(150,170,230,0)'] },
+      moon: true, stars: 150,
+      haze: 'rgba(70,90,140,.28)', heat: 'rgba(60,80,130,.14)',
+      far: '#262d45', ruins: '#121727', mid: '#1f263b', windows: 'rgba(40,50,80,.6)', litWindows: 0.55,
+      rock: ['#4a4b5c', '#393848', '#292835', '#16151d'],
+      strataLight: 'rgba(160,170,220,.05)', strataDark: 'rgba(0,0,12,.12)', strataLine: 'rgba(0,0,15,.3)',
+      pebble: 'rgba(14,14,24,.7)', pebbleHi: 'rgba(170,180,230,.16)',
+      underShade: 'rgba(8,8,18,.5)', crust: '#8f9ecb',
+      streak: 'rgba(150,170,220,.12)', mote: 'rgba(190,205,255,.35)',
+      tankTint: '#1a2440', tankAmt: 0.42, shadow: 'rgba(0,0,10,.5)',
+    },
+  };
+  const SCENE_KEY = 'artillery-arena.scene.v1';
+  const scene = () => SCENES[state.scene] || SCENES.day;
+
+  /** 同色但全透明，漸層邊緣才不會變灰。 */
+  const clearOf = rgba => rgba.replace(/,[^,]*\)$/, ',0)');
+
+  function mixHex(a, b, t) {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    const ch = (p, s) => (p >> s) & 255;
+    return '#' + [16, 8, 0].map(s => Math.round(ch(pa, s) + (ch(pb, s) - ch(pa, s)) * t).toString(16).padStart(2, '0')).join('');
+  }
+
+  /** 依場景光線調整戰車的裝甲與塗裝色；能量燈保持原色，夜晚才顯得醒目。 */
+  function litTeam(team) {
+    const T = scene();
+    if (!T.tankTint) return team;
+    return { ...team, hull: mixHex(team.hull, T.tankTint, T.tankAmt), paint: mixHex(team.paint, T.tankTint, T.tankAmt) };
+  }
+
+  function loadScenePref() {
+    try {
+      const v = localStorage.getItem(SCENE_KEY);
+      if (v && (v === 'random' || SCENES[v])) settings.scene = v;
+    } catch (e) { /* 無法讀取就用預設 */ }
+    $('sceneMode').value = settings.scene;
+  }
+
+  function resolveScene() {
+    const keys = Object.keys(SCENES);
+    state.scene = settings.scene === 'random' ? keys[Math.floor(Math.random() * keys.length)] : settings.scene;
+  }
+
+  function applyScene() {
+    paintStaticLayers();
+    state.terrainDirty = true;
+    if ($('garage').open) refreshGarage();
+  }
+
+  // ----------------------------------------------------------------------
+  // 背景：沙塵天空、台地、廢墟
+  // ----------------------------------------------------------------------
+  function paintRidge(c, rng, baseY, minH, maxH, color, mesaChance) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(0, H);
+    c.lineTo(0, baseY);
+    let x = 0;
+    while (x < W) {
+      const w = 40 + rng() * 140;
+      if (rng() < mesaChance) {
+        // 平頂台地：陡峭的側壁、略為風化的頂部
+        const h = minH + rng() * (maxH - minH);
+        const s = 8 + rng() * 18;
+        c.lineTo(x + s * 0.3, baseY - h * 0.15);
+        c.lineTo(x + s, baseY - h);
+        c.lineTo(x + w * 0.45, baseY - h - rng() * 5);
+        c.lineTo(x + w - s, baseY - h + rng() * 3);
+        c.lineTo(x + w - s * 0.3, baseY - h * 0.2);
+        c.lineTo(x + w, baseY);
+      } else {
+        c.lineTo(x + w * 0.5, baseY - rng() * 14);
+        c.lineTo(x + w, baseY);
+      }
+      x += w;
+    }
+    c.lineTo(W, H);
+    c.closePath();
+    c.fill();
+  }
+
+  function paintRuins(c, gy, T) {
+    c.save();
+    c.fillStyle = T.ruins;
+    c.strokeStyle = T.ruins;
+    c.lineCap = 'round';
+    // 斷裂的高塔
+    c.beginPath();
+    c.moveTo(150, gy); c.lineTo(150, gy - 96); c.lineTo(158, gy - 104); c.lineTo(163, gy - 92);
+    c.lineTo(171, gy - 112); c.lineTo(178, gy - 88); c.lineTo(178, gy);
+    c.closePath();
+    c.fill();
+    // 窗戶：白天透出天色；傍晚與夜晚有些亮著燈
+    const rng = seeded(42);
+    for (let y = gy - 80; y < gy - 20; y += 14) {
+      for (const [x, dy] of [[155, 0], [168, 4]]) {
+        const lit = rng() < T.litWindows;
+        if (lit) {
+          c.save();
+          c.shadowColor = '#ffb85a';
+          c.shadowBlur = 6 * view.scale;
+          c.fillStyle = 'rgba(255,200,120,.92)';
+          c.fillRect(x, y + dy, 4, 6);
+          c.restore();
+        } else {
+          c.fillStyle = T.windows;
+          c.fillRect(x, y + dy, 4, 6);
+        }
+      }
+    }
+    c.fillStyle = T.ruins;
+    // 傾斜的電塔
+    const px = 610;
+    const L = t => [px - 18 + 14 * t, gy - 118 * t];
+    const R = t => [px + 18 - 12 * t, gy - 104 * t];
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(...L(0)); c.lineTo(...L(1));
+    c.moveTo(...R(0)); c.lineTo(...R(1));
+    c.stroke();
+    c.lineWidth = 1.2;
+    c.beginPath();
+    for (let k = 0; k < 5; k++) {
+      c.moveTo(...L(k / 5)); c.lineTo(...R((k + 1) / 5));
+      c.moveTo(...R(k / 5)); c.lineTo(...L((k + 1) / 5));
+    }
+    c.stroke();
+    c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(px - 6, gy - 104); c.lineTo(px + 30, gy - 92); c.stroke();
+    if (T.litWindows > 0.4) {
+      // 夜晚：電塔頂端的航空警示燈
+      c.save();
+      c.shadowColor = '#ff3b3b';
+      c.shadowBlur = 8 * view.scale;
+      c.fillStyle = '#ff5a5a';
+      c.beginPath(); c.arc(px - 4, gy - 118, 1.8, 0, TAU); c.fill();
+      c.restore();
+    }
+    // 雷達碟
+    const rx = 880;
+    c.fillRect(rx - 2, gy - 58, 4, 58);
+    c.beginPath(); c.ellipse(rx + 4, gy - 66, 20, 9, -0.6, 0, Math.PI); c.fill();
+    // 戰車殘骸
+    c.beginPath();
+    c.moveTo(360, gy); c.lineTo(366, gy - 12); c.lineTo(398, gy - 12); c.lineTo(404, gy);
+    c.closePath();
+    c.fill();
+    c.fillRect(372, gy - 19, 18, 8);
+    c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(388, gy - 16); c.lineTo(412, gy - 30); c.stroke();
+    c.restore();
+  }
+
+  function paintStaticLayers() {
+    const T = scene();
+    // 天空
+    let c = layerContext(layers.sky);
+    const sky = c.createLinearGradient(0, 0, 0, H);
+    for (const [stop, color] of T.sky) sky.addColorStop(stop, color);
+    c.fillStyle = sky;
+    c.fillRect(0, 0, W, H);
+
+    // 星空（夜晚）
+    if (T.stars) {
+      const rng = seeded(99);
+      for (let i = 0; i < T.stars; i++) {
+        const x = rng() * W, y = rng() * 330, r = rng() < 0.08 ? 1.3 : 0.4 + rng() * 0.6;
+        c.fillStyle = `rgba(235,240,255,${(0.35 + rng() * 0.6) * (1 - y / 420)})`;
+        c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+      }
+    }
+
+    // 太陽或月亮的光暈
+    const s = T.sun;
+    const glare = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.glowR);
+    [0, 0.07, 0.3, 1].forEach((stop, i) => glare.addColorStop(stop, s.glow[i]));
+    c.fillStyle = glare;
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = s.core;
+    c.beginPath(); c.arc(s.x, s.y, s.r, 0, TAU); c.fill();
+    if (T.moon) {
+      c.fillStyle = 'rgba(150,160,190,.45)';
+      for (const [dx, dy, r] of [[-5, -4, 4], [6, 3, 3], [-2, 7, 2.2], [4, -8, 1.8]]) {
+        c.beginPath(); c.arc(s.x + dx, s.y + dy, r, 0, TAU); c.fill();
+      }
+    }
+
+    // 地平線霾
+    const haze = c.createLinearGradient(0, 240, 0, 400);
+    haze.addColorStop(0, clearOf(T.haze));
+    haze.addColorStop(0.6, T.haze);
+    haze.addColorStop(1, clearOf(T.haze));
+    c.fillStyle = haze;
+    c.fillRect(0, 240, W, 160);
+
+    // 遠方台地 → 廢墟剪影 → 近處台地
+    c = layerContext(layers.hills);
+    const rng = seeded(1337);
+    paintRidge(c, rng, 335, 45, 120, T.far, 0.5);
+    paintRuins(c, 392, T);
+    paintRidge(c, rng, 392, 12, 50, T.mid, 0.35);
+    const heat = c.createLinearGradient(0, 300, 0, 420);
+    heat.addColorStop(0, clearOf(T.heat));
+    heat.addColorStop(0.5, T.heat);
+    heat.addColorStop(1, clearOf(T.heat));
+    c.fillStyle = heat;
+    c.fillRect(0, 300, W, 120);
+  }
+
+  // ----------------------------------------------------------------------
+  // 地面：沉積岩層、碎石、焦痕
+  // ----------------------------------------------------------------------
+  function paintGround() {
+    const c = layerContext(layers.ground);
+    const t = state.terrain;
+    const T = scene();
+    const surface = (offset) => {
+      c.beginPath();
+      for (let x = 0; x < W; x++) {
+        const y = Math.min(H + 20, t[x]) + offset;
+        if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+    };
+
+    c.save();
+    c.beginPath();
+    c.moveTo(0, H);
+    for (let x = 0; x < W; x++) c.lineTo(x, Math.min(H, t[x]));
+    c.lineTo(W, H);
+    c.closePath();
+    c.clip();
+
+    const rock = c.createLinearGradient(0, 220, 0, H);
+    rock.addColorStop(0, T.rock[0]);
+    rock.addColorStop(0.35, T.rock[1]);
+    rock.addColorStop(0.75, T.rock[2]);
+    rock.addColorStop(1, T.rock[3]);
+    c.fillStyle = rock;
+    c.fillRect(0, 0, W, H);
+
+    // 岩層
+    for (let i = 0; i < 22; i++) {
+      const y0 = 228 + i * 16;
+      const wave = (x, k) => Math.sin(x / 140 + k * 1.7) * 4 + Math.sin(x / 47 + k) * 1.2;
+      c.fillStyle = i % 2 ? T.strataLight : T.strataDark;
+      c.beginPath();
+      for (let x = 0; x <= W; x += 10) c.lineTo(x, y0 + wave(x, i));
+      for (let x = W; x >= 0; x -= 10) c.lineTo(x, y0 + 16 + wave(x, i + 1));
+      c.closePath();
+      c.fill();
+      c.strokeStyle = T.strataLine;
+      c.lineWidth = 1;
+      c.beginPath();
+      for (let x = 0; x <= W; x += 10) c.lineTo(x, y0 + wave(x, i));
+      c.stroke();
+    }
+
+    // 碎石
+    const rng = seeded(7);
+    for (let i = 0; i < 80; i++) {
+      const x = rng() * W, y = 250 + rng() * 300, r = 1.5 + rng() * 5;
+      c.fillStyle = T.pebble;
+      c.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = k / 6 * TAU, rr = r * (0.7 + rng() * 0.45);
+        c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.75);
+      }
+      c.closePath();
+      c.fill();
+      c.fillStyle = T.pebbleHi;
+      c.beginPath(); c.ellipse(x - r * 0.25, y - r * 0.35, r * 0.45, r * 0.22, 0, 0, TAU); c.fill();
+    }
+
+    // 爆炸留下的焦痕
+    for (const k of state.craters) {
+      const g = c.createRadialGradient(k.x, k.y, 0, k.x, k.y, k.r * 1.35);
+      g.addColorStop(0, 'rgba(22,15,10,.6)');
+      g.addColorStop(0.6, 'rgba(38,26,16,.32)');
+      g.addColorStop(1, 'rgba(38,26,16,0)');
+      c.fillStyle = g;
+      c.fillRect(k.x - k.r * 1.35, k.y - k.r * 1.35, k.r * 2.7, k.r * 2.7);
+    }
+
+    // 表層下方的陰影帶
+    c.strokeStyle = T.underShade;
+    c.lineWidth = 10;
+    surface(7);
+    c.stroke();
+    c.restore();
+
+    // 表面的亮沙邊緣
+    c.strokeStyle = T.crust;
+    c.lineWidth = 2.5;
+    surface(1);
+    c.stroke();
+
+    // 底線：紅色雷射警戒線
+    c.save();
+    c.shadowColor = '#ff2d2d';
+    c.shadowBlur = 10 * view.scale;
+    c.fillStyle = '#ff4040';
+    c.fillRect(0, H - 3, W, 3);
+    c.restore();
+    state.terrainDirty = false;
+  }
+
+  // ----------------------------------------------------------------------
+  // 共用繪圖小工具
+  // ----------------------------------------------------------------------
+  function glow(c, color, blur, draw) {
+    c.save();
+    c.shadowColor = color;
+    c.shadowBlur = blur * Math.abs(c.getTransform().a);
+    draw();
+    c.restore();
+  }
+
+  /** 金屬質感：上亮下暗的漸層。 */
+  function metal(c, base, y0, y1) {
+    const g = c.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, shade(base, 55));
+    g.addColorStop(0.35, shade(base, 12));
+    g.addColorStop(1, shade(base, -38));
+    return g;
+  }
+
+  function poly(c, pts) {
+    c.beginPath();
+    pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+  }
+
+  function line(c, x0, y0, x1, y1) {
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+  }
+
+  /** 風的向量圖示（三條帶捲尾的線）。 */
+  function drawWindGlyph(c, color, lineWidth = 2.6) {
+    c.save();
+    c.strokeStyle = color;
+    c.lineWidth = lineWidth;
+    c.lineCap = 'round';
+    for (const [y, x0, x1] of [[-6, -10, 4], [0, -12, 8], [6, -9, 2]]) {
+      c.beginPath();
+      c.moveTo(x0, y);
+      c.lineTo(x1, y);
+      c.arc(x1, y - 2.6, 2.6, Math.PI / 2, -Math.PI, true);
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  /** 戰術 HUD 面板：深色底、細框、琥珀色角框。 */
+  function hudPanel(x, y, w, h, accent = AMBER) {
+    ctx.fillStyle = 'rgba(12,16,14,.84)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(245,184,65,.3)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    const k = 10;
+    for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + dx * k, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + dy * k);
+      ctx.stroke();
+    }
+  }
+
+  /** 名牌：深色底＋隊伍色細框，下方有指向戰車的小三角。 */
+  function drawTag(text, cx, bottomY, color, size) {
     ctx.save();
-    ctx.globalAlpha = explosion.alpha;
-    ctx.fillStyle = '#f97316';
+    ctx.font = `bold ${Math.round(size)}px ${MONO}`;
+    const w = ctx.measureText(text).width + size * 0.9;
+    const h = size * 1.45;
+    const x = cx - w / 2, y = bottomY - h;
+    ctx.fillStyle = 'rgba(10,14,16,.78)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, size / 12);
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(explosion.x, explosion.y, explosion.r, 0, Math.PI*2);
+    ctx.moveTo(cx - size * 0.3, bottomY);
+    ctx.lineTo(cx + size * 0.3, bottomY);
+    ctx.lineTo(cx, bottomY + size * 0.32);
     ctx.fill();
-    ctx.strokeStyle = '#fef3c7';
-    ctx.lineWidth = 4;
-    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, y + h / 2 + size * 0.05);
+    ctx.restore();
+    return y;
+  }
+
+  // ----------------------------------------------------------------------
+  // 戰車：原點為車身上緣中心；facing = 1 面向右、-1 面向左
+  // ----------------------------------------------------------------------
+  function drawTankSprite(c, model, team, angle, s1Selected, facing) {
+    team = litTeam(team);
+    // 武器先畫，砲塔與車身蓋住砲管根部
+    drawWeapon(c, model, angle, team, s1Selected);
+
+    c.save();
+    c.scale(facing, 1);
+    // 履帶與負重輪
+    c.fillStyle = '#1b1f23';
+    pathRoundRect(c, -18, 9, 36, 9, 4.5);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.07)';
+    c.lineWidth = 0.8;
+    for (let x = -15; x <= 15; x += 3) line(c, x, 16.6, x + 1, 18);
+    for (const x of [-12, -6, 0, 6, 12]) {
+      c.fillStyle = '#3b424b'; c.beginPath(); c.arc(x, 14, 2.8, 0, TAU); c.fill();
+      c.fillStyle = '#717b87'; c.beginPath(); c.arc(x, 14, 1.1, 0, TAU); c.fill();
+    }
+    // 側裙裝甲
+    c.fillStyle = metal(c, team.hull, 6, 13);
+    poly(c, [[-19, 7], [18, 7], [16, 12.5], [-17.5, 12.5]]);
+    c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.4)';
+    c.lineWidth = 0.6;
+    line(c, -6, 7, -6.5, 12.5);
+    line(c, 6, 7, 5.5, 12.5);
+    // 車身（前端斜切裝甲）
+    c.fillStyle = metal(c, team.hull, -1, 9);
+    poly(c, [[-17, 8], [-16, 1.5], [-11, -1], [11, -1], [18, 5], [17, 8]]);
+    c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.38)';
+    c.lineWidth = 0.7;
+    line(c, -5, -1, -5, 7);
+    line(c, 9, -1, 11, 7);
+    c.strokeStyle = 'rgba(255,255,255,.4)';
+    c.lineWidth = 0.8;
+    line(c, -11, -0.6, 11, -0.6);
+    c.fillStyle = 'rgba(0,0,0,.45)';
+    for (const x of [-14, -8, 2, 7]) { c.beginPath(); c.arc(x, 5.5, 0.55, 0, TAU); c.fill(); }
+    // 能量指示燈條
+    glow(c, team.accent, 6, () => { c.fillStyle = team.accent; c.fillRect(-13, 2.6, 7, 1.6); });
+    // 砲塔
+    c.fillStyle = metal(c, shade(team.hull, 8), -9, 0);
+    poly(c, [[-10, -1], [-8.5, -8], [5, -8], [10, -3.5], [10, -1]]);
+    c.fill();
+    c.fillStyle = team.paint;                               // 隊伍塗裝帶
+    poly(c, [[-9.3, -5.2], [6.8, -5.2], [7.8, -4.1], [-9.6, -4.1]]);
+    c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.4)';
+    c.lineWidth = 0.6;
+    line(c, -2, -8, -1.5, -1);
+    c.strokeStyle = 'rgba(255,255,255,.45)';
+    line(c, -8.3, -7.6, 4.8, -7.6);
+    // 感測器眼
+    glow(c, team.accent, 5, () => {
+      c.fillStyle = team.accent;
+      c.beginPath(); c.arc(7, -2.2, 1.3, 0, TAU); c.fill();
+    });
+    // 天線
+    c.strokeStyle = '#2a3038';
+    c.lineWidth = 0.8;
+    line(c, -7, -8, -9, -18);
+    glow(c, team.accent, 4, () => {
+      c.fillStyle = team.accent;
+      c.beginPath(); c.arc(-9, -18, 0.9, 0, TAU); c.fill();
+    });
+    c.restore();
+  }
+
+  function drawWeapon(c, model, angle, team, s1Selected) {
+    c.save();
+    c.translate(0, 5);
+    c.rotate(angle);
+    if (model === 2) {
+      // 滾球號：電磁軌道砲。兩片導軌、三組發光線圈、砲口一顆電漿球
+      c.fillStyle = '#14181d';
+      c.fillRect(6, -2.4, 23, 4.8);
+      c.fillStyle = metal(c, team.hull, -6, -2);
+      c.fillRect(6, -5.8, 24, 3.4);
+      c.fillStyle = metal(c, team.hull, 2.4, 6);
+      c.fillRect(6, 2.4, 24, 3.4);
+      glow(c, team.accent, 5, () => {
+        c.fillStyle = team.accent;
+        for (const x of [11, 17, 23]) c.fillRect(x, -6.6, 1.6, 13.2);
+      });
+      c.fillStyle = metal(c, shade(team.hull, -10), -6.5, 6.5);
+      c.fillRect(0, -6.5, 8, 13);
+      c.fillStyle = '#1b1f24';
+      c.fillRect(29, -6.8, 3, 13.6);
+      if (!s1Selected) {
+        glow(c, team.accent, 8, () => {
+          c.fillStyle = team.accent;
+          c.beginPath(); c.arc(26, 0, 3, 0, TAU); c.fill();
+          c.fillStyle = '#fff';
+          c.beginPath(); c.arc(26, 0, 1.3, 0, TAU); c.fill();
+        });
+      }
+    } else {
+      // 散彈號：三管飛彈莢艙。選 S1 時只有中間管點亮
+      c.fillStyle = '#2a3038';
+      c.fillRect(0, -3, 10, 6);
+      c.fillStyle = metal(c, team.hull, -7, 7);
+      poly(c, [[8, -7], [29, -7], [31, -5], [31, 5], [29, 7], [8, 7]]);
+      c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.45)';
+      c.lineWidth = 0.6;
+      line(c, 18, -7, 18, 7);
+      c.strokeStyle = 'rgba(255,255,255,.35)';
+      line(c, 9, -6.6, 28.5, -6.6);
+      c.fillStyle = '#1b1f24';
+      c.fillRect(30, -1.5, 4, 3);
+      for (const y of [-4.2, 0, 4.2]) {
+        c.fillStyle = '#0e1114';
+        c.beginPath(); c.arc(30.4, y, 1.6, 0, TAU); c.fill();
+        if (!s1Selected || y === 0) {
+          glow(c, team.accent, 4, () => {
+            c.fillStyle = team.accent;
+            c.beginPath(); c.arc(30.4, y, 0.8, 0, TAU); c.fill();
+          });
+        }
+      }
+    }
+    c.restore();
+  }
+
+  function drawTank(t) {
+    if (!t.alive) return;
+    const k = view.sprite;
+    const angle = getShotAngle(t);
+    const active = t.index === state.current && !state.gameOver;
+
+    ctx.save();
+    ctx.translate(t.x, t.y + TANK_H);   // 以履帶底部為縮放支點，放大後仍貼地
+    ctx.scale(k, k);
+    ctx.fillStyle = scene().shadow;
+    ctx.beginPath(); ctx.ellipse(0, 0, 21, 3, 0, 0, TAU); ctx.fill();
+    ctx.translate(0, -TANK_H);
+    drawTankSprite(ctx, t.model, t, angle, t.weapon === 1, t.index === 0 ? 1 : -1);
+    if (active && state.flash > 0) {
+      const mx = Math.cos(angle) * BARREL_LEN, my = 5 + Math.sin(angle) * BARREL_LEN;
+      const g = ctx.createRadialGradient(mx, my, 0, mx, my, state.flash * 1.8);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.35, '#ffe7a3');
+      g.addColorStop(1, 'rgba(255,150,60,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(mx, my, state.flash * 1.8, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+
+    const spriteTop = t.y + TANK_H - 46 * k;
+    const tagTop = drawTag(t.name, t.x, spriteTop - 6, t.label, view.label);
+    if (active) {
+      const m = view.label / 13;
+      const y = tagTop - 14 * m + Math.sin(performance.now() / 180) * 3;
+      ctx.strokeStyle = t.accent;
+      ctx.lineWidth = 2.5 * m;
+      ctx.lineJoin = 'miter';
+      ctx.beginPath();
+      ctx.moveTo(t.x - 7 * m, y);
+      ctx.lineTo(t.x, y + 6 * m);
+      ctx.lineTo(t.x + 7 * m, y);
+      ctx.stroke();
+    }
+  }
+
+  // ----------------------------------------------------------------------
+  // 寶物：六角全像信標
+  // ----------------------------------------------------------------------
+  function hexPath(c, r) {
+    c.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI / 6 + i * Math.PI / 3;
+      c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.closePath();
+  }
+
+  function drawTreasures() {
+    const labelSize = clamp(9 / view.display, 11, 20);
+    for (const item of state.treasures) {
+      const flicker = 0.85 + 0.15 * Math.sin(state.clock / 90 + item.born);
+      ctx.save();
+      ctx.translate(item.x, item.y + treasureBob(item));
+      // 投射光束
+      const beam = ctx.createLinearGradient(0, 0, 0, 60);
+      beam.addColorStop(0, item.color + '55');
+      beam.addColorStop(1, item.color + '00');
+      ctx.fillStyle = beam;
+      ctx.beginPath(); ctx.moveTo(-6, 10); ctx.lineTo(6, 10); ctx.lineTo(14, 60); ctx.lineTo(-14, 60); ctx.fill();
+      ctx.globalAlpha = flicker;
+      hexPath(ctx, item.r);
+      ctx.fillStyle = 'rgba(10,16,20,.8)';
+      ctx.fill();
+      glow(ctx, item.color, 10, () => {
+        ctx.strokeStyle = item.color;
+        ctx.lineWidth = 2.2;
+        hexPath(ctx, item.r);
+        ctx.stroke();
+      });
+      ctx.strokeStyle = item.color + '66';
+      ctx.lineWidth = 1;
+      hexPath(ctx, item.r * 0.72);
+      ctx.stroke();
+      if (item.icon) {
+        ctx.fillStyle = item.color;
+        ctx.font = `bold 16px ${MONO}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(item.icon, 0, 1);
+      } else {
+        drawWindGlyph(ctx, item.color, 2.2);
+      }
+      ctx.globalAlpha = 1;
+      ctx.font = `bold ${Math.round(labelSize)}px ${MONO}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(10,14,16,.75)';
+      ctx.strokeText(item.label, 0, item.r + 4);
+      ctx.fillStyle = item.color;
+      ctx.fillText(item.label, 0, item.r + 4);
+      ctx.restore();
+    }
+  }
+
+  // ----------------------------------------------------------------------
+  // 瞄準線、砲彈、爆炸、粒子
+  // ----------------------------------------------------------------------
+  function drawAimGuide() {
+    if (state.phase !== 'aim' || state.gameOver) return;
+    const t = currentTank();
+    const angle = getShotAngle(t);
+    const power = Number(powerInput.value) / POWER_DIVISOR;
+    const offsets = t.weapon === 2 && t.model === 1 ? [-12, -6, 0, 6, 12] : [0];
+    const width = clamp(1.1 / view.display, 1.5, 3);
+    ctx.save();
+    ctx.strokeStyle = t.accent;
+    ctx.globalAlpha = 0.7;
+    ctx.lineWidth = width;
+    ctx.setLineDash([width * 4, width * 3]);
+    for (const deg of offsets) {
+      const a = angle + deg * Math.PI / 180;
+      let x = t.x + Math.cos(a) * BARREL_LEN, y = t.y + 5 + Math.sin(a) * BARREL_LEN;
+      let vx = Math.cos(a) * power, vy = Math.sin(a) * power;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let i = 0; i < 90; i++) {
+        x += vx; y += vy; vx += state.wind * WIND_ACCEL; vy += GRAVITY;
+        if (x < 0 || x >= W || y >= H) break;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawShots() {
+    for (const p of state.shots) {
+      // 尾跡：飛彈是橘色推進焰，其他是隊伍色曳光
+      const trailColor = p.model === 1 ? '#ffb347' : p.color;
+      ctx.lineCap = 'round';
+      for (let i = 1; i < p.trail.length; i++) {
+        const a = p.trail[i - 1], b = p.trail[i], f = i / p.trail.length;
+        ctx.globalAlpha = f * 0.6;
+        ctx.strokeStyle = trailColor;
+        ctx.lineWidth = 0.6 + f * p.r * 0.9;
+        line(ctx, a.x, a.y, b.x, b.y);
+      }
+      ctx.globalAlpha = 1;
+
+      if (p.model === 2) {
+        // 電漿球
+        const r = p.r * 2.1;
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.3, p.color);
+        g.addColorStop(1, p.color + '00');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#ffffffaa';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.8, p.life * 0.25, p.life * 0.25 + 2); ctx.stroke();
+        if (p.rollTicks) {
+          const label = (Math.max(0, ROLL_FUSE_TICKS - p.rollTicks) / 60).toFixed(1) + 's';
+          drawTag(label, p.x, p.y - p.r - 8, AMBER, 13 * view.ui);
+        }
+      } else {
+        // 彈體：沿速度方向的細長彈頭，頭部發熱
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        const len = p.r * 2.4, w = p.r * 1.1;
+        ctx.fillStyle = '#2a3036';
+        pathRoundRect(ctx, -len / 2, -w / 2, len, w, w / 2);
+        ctx.fill();
+        glow(ctx, p.color, 6, () => {
+          ctx.fillStyle = p.model === 1 ? '#ffd27a' : p.color;
+          ctx.beginPath(); ctx.arc(len / 2 - w * 0.3, 0, w * 0.42, 0, TAU); ctx.fill();
+        });
+        if (p.model === 1) {
+          ctx.fillStyle = '#ffb347';
+          ctx.beginPath(); ctx.moveTo(-len / 2, -w * 0.4); ctx.lineTo(-len / 2 - w * 1.6, 0); ctx.lineTo(-len / 2, w * 0.4); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawBlasts() {
+    for (const e of state.blasts) {
+      // 火球
+      if (e.r < e.max && e.alpha > 0) {
+        const g = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.r + 1);
+        g.addColorStop(0, `rgba(255,250,225,${e.alpha})`);
+        g.addColorStop(0.35, `rgba(255,196,96,${e.alpha * 0.95})`);
+        g.addColorStop(0.75, `rgba(226,96,36,${e.alpha * 0.7})`);
+        g.addColorStop(1, 'rgba(120,40,20,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 1, 0, TAU); ctx.fill();
+      }
+      // 衝擊波
+      if (e.age < 16) {
+        ctx.save();
+        ctx.globalAlpha = (1 - e.age / 16) * 0.8;
+        ctx.strokeStyle = '#fff6e0';
+        ctx.lineWidth = 2.5 * (1 - e.age / 16) + 0.5;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.max * 0.35 + e.age * e.max * 0.07, 0, TAU); ctx.stroke();
+        ctx.restore();
+      }
+      // 瞬間閃光
+      if (e.age < 5) {
+        ctx.save();
+        ctx.globalAlpha = 1 - e.age / 5;
+        ctx.fillStyle = '#fffbe8';
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.max * 0.6, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawParticles() {
+    for (const p of state.particles) {
+      const fade = p.life / p.maxLife;
+      if (p.kind === 'smoke') {
+        ctx.globalAlpha = 0.42 * fade;
+        ctx.fillStyle = p.c;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill();
+      } else if (p.kind === 'debris') {
+        ctx.globalAlpha = Math.min(1, fade * 1.6);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.c;
+        ctx.fillRect(-p.r, -p.r * 0.7, p.r * 2, p.r * 1.4);
+        ctx.restore();
+      } else {
+        ctx.globalAlpha = fade;
+        ctx.strokeStyle = p.c;
+        ctx.lineWidth = p.r * 0.7;
+        ctx.lineCap = 'round';
+        line(ctx, p.x, p.y, p.x - p.vx * 1.6, p.y - p.vy * 1.6);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawHazeAndDust() {
+    // 高空的沙塵帶（隨風飄移）
+    ctx.fillStyle = scene().streak;
+    state.clouds.forEach((x, i) => {
+      const s = 0.8 + (i % 2) * 0.4;
+      ctx.beginPath();
+      ctx.ellipse(x + 60, 50 + (i % 3) * 36, 95 * s, 6 * s, 0, 0, TAU);
+      ctx.ellipse(x + 100, 58 + (i % 3) * 36, 60 * s, 4 * s, 0, 0, TAU);
+      ctx.fill();
+    });
+  }
+
+  function drawMotes() {
+    ctx.fillStyle = scene().mote;
+    for (const m of state.motes) {
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, TAU); ctx.fill();
+    }
+  }
+
+  // ----------------------------------------------------------------------
+  // 畫面上的提示
+  // ----------------------------------------------------------------------
+  function drawToast() {
+    if (state.clock >= state.toastUntil) return;
+    ctx.save();
+    ctx.translate(W / 2, 172);
+    ctx.scale(view.ui, view.ui);
+    ctx.font = `bold 17px ${MONO}`;
+    const w = ctx.measureText(state.toast).width + 40;
+    hudPanel(-w / 2, -19, w, 38);
+    ctx.fillStyle = '#f4f1e6';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(state.toast, 0, 1);
     ctx.restore();
   }
 
   function drawWindNotice() {
-    const remain = windNoticeUntil - performance.now();
+    const remain = state.windNoticeUntil - state.clock;
     if (remain <= 0) return;
-    const alpha = Math.min(1, remain / 450);
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = Math.min(1, remain / 450);
     ctx.translate(W / 2, 96);
-    ctx.fillStyle = 'rgba(15,23,42,.72)';
-    roundRect(ctx, -145, -42, 290, 84, 18, true);
-    ctx.font = 'bold 34px system-ui';
+    ctx.scale(view.ui, view.ui);
+    hudPanel(-150, -42, 300, 84);
+    ctx.save();
+    ctx.translate(-30, -14);
+    ctx.scale(1.5, 1.5);
+    drawWindGlyph(ctx, AMBER, 2.4);
+    ctx.restore();
+    ctx.fillStyle = AMBER;
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#e0f2fe';
-    const arrow = wind > 0 ? '➜' : wind < 0 ? '⬅' : '○';
-    ctx.fillText(`💨 ${arrow}`, 0, -4);
-    ctx.font = 'bold 19px system-ui';
-    ctx.fillText(windNoticeText, 0, 28);
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold 30px ${MONO}`;
+    ctx.fillText(state.wind > 0 ? '→' : state.wind < 0 ? '←' : '○', 24, -13);
+    ctx.fillStyle = '#f4f1e6';
+    ctx.font = `bold 17px ${MONO}`;
+    ctx.fillText(state.windNoticeText, 0, 24);
     ctx.restore();
   }
 
   function drawWinnerNotice() {
-    if (!winnerInfo) return;
+    if (!state.winnerInfo) return;
     ctx.save();
-    ctx.fillStyle = 'rgba(15,23,42,.55)';
+    ctx.fillStyle = 'rgba(8,10,9,.6)';
     ctx.fillRect(0, 0, W, H);
+    const draw = state.winnerInfo.name === '平手';
+    ctx.translate(W / 2, H / 2 - 20);
+    ctx.scale(view.ui, view.ui);
+    hudPanel(-230, -70, 460, 120, state.winnerInfo.color);
     ctx.textAlign = 'center';
-    ctx.font = 'bold 56px system-ui';
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = 'rgba(255,255,255,.88)';
-    ctx.fillStyle = winnerInfo.color;
-    const msg = `${winnerInfo.name} 獲勝！`;
-    ctx.strokeText(msg, W/2, H/2);
-    ctx.fillText(msg, W/2, H/2);
-    ctx.font = '20px system-ui';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText('按「重新開始」再玩一局', W/2, H/2 + 44);
-    ctx.restore();
-  }
-
-  function drawAimGuide() {
-    if (projectile || gameOver) return;
-    const t = tanks[current];
-    const angle = getShotAngleRadians(t);
-    const power = Number(powerInput.value) / 7.2;
-    let x = t.x + Math.cos(angle) * 34;
-    let y = t.y + 5 + Math.sin(angle) * 34;
-    let vx = Math.cos(angle) * power;
-    let vy = Math.sin(angle) * power;
-    ctx.save();
-    ctx.fillStyle = 'rgba(17,24,39,.35)';
-    for (let i = 0; i < 90; i += 6) {
-      let px = x, py = y, pvx = vx, pvy = vy;
-      for (let k = 0; k < i; k++) { px += pvx; py += pvy; pvx += wind * 0.00075; pvy += gravity; }
-      if (px < 0 || px >= W || py >= H) break;
-      ctx.beginPath(); ctx.arc(px, py, 2, 0, Math.PI*2); ctx.fill();
-    }
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = AMBER;
+    ctx.font = `bold 16px ${MONO}`;
+    ctx.fillText(draw ? '— DRAW —' : '— VICTORY —', 0, -42);
+    ctx.font = `bold 48px ${MONO}`;
+    glow(ctx, state.winnerInfo.color, 16, () => {
+      ctx.fillStyle = state.winnerInfo.color;
+      ctx.fillText(draw ? '平手！' : `${state.winnerInfo.name} 獲勝`, 0, 4);
+    });
     ctx.restore();
   }
 
   function render() {
-    drawSky();
-    drawTerrain();
+    if (state.terrainDirty) paintGround();
+    const s = view.scale;
+    const sx = state.shake ? rand(-1, 1) * state.shake : 0;
+    const sy = state.shake ? rand(-1, 1) * state.shake : 0;
+
+    ctx.setTransform(s, 0, 0, s, 0, 0);
+    ctx.fillStyle = '#4d3829';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.setTransform(s, 0, 0, s, sx * s, sy * s);
+    ctx.drawImage(layers.sky, 0, 0, W, H);
+    drawHazeAndDust();
+    ctx.drawImage(layers.hills, 0, 0, W, H);
+    ctx.drawImage(layers.ground, 0, 0, W, H);
     drawTreasures();
     drawAimGuide();
-    tanks.forEach(drawTank);
-    drawProjectile();
-    drawExplosion();
+    state.tanks.forEach(drawTank);
+    drawShots();
+    drawBlasts();
+    drawParticles();
+    drawMotes();
+
+    ctx.setTransform(s, 0, 0, s, 0, 0);   // 提示不跟著震動
+    drawToast();
     drawWindNotice();
     drawWinnerNotice();
   }
 
-  function loop() {
-    spawnTreasure(false);
-    updateProjectile();
-    updateExplosion();
-    updateFallingTanks();
-    render();
-    animId = requestAnimationFrame(loop);
-  }
+  // ======================================================================
+  // UI
+  // ======================================================================
+  function updateUI() {
+    const t = currentTank();
+    if (!t) return;
+    const locked = controlsLocked();
+    $('rematch').classList.toggle('hidden', !state.gameOver);
+    $('angleVal').textContent = angleInput.value;
+    $('powerVal').textContent = powerInput.value;
 
-
-  function ensureAudio() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
-  }
-
-  function playTone(freq, duration, type = 'sine', gain = 0.04, when = 0) {
-    if (!audioCtx || !musicOn && gain <= 0.025) return;
-    const ac = ensureAudio();
-    const t0 = ac.currentTime + when;
-    const osc = ac.createOscillator();
-    const g = ac.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-    osc.connect(g).connect(ac.destination);
-    osc.start(t0);
-    osc.stop(t0 + duration + 0.03);
-  }
-
-  function playShootSound() {
-    ensureAudio();
-    for (let i = 0; i < 5; i++) playTone(180 - i * 18, 0.09, 'square', 0.045, i * 0.025);
-  }
-
-  function playExplosionSound() {
-    ensureAudio();
-    for (let i = 0; i < 8; i++) playTone(95 + Math.random() * 60, 0.16, 'sawtooth', 0.035, i * 0.018);
-  }
-
-  function playWindSound() {
-    if (!audioCtx) return;
-    playTone(430, 0.12, 'triangle', 0.018, 0);
-    playTone(560, 0.12, 'triangle', 0.014, 0.09);
-  }
-
-  function playTreasureSound() {
-    ensureAudio();
-    [660, 880, 1175].forEach((f, i) => playTone(f, 0.12, 'triangle', 0.035, i * 0.07));
-  }
-
-  function playWinSound() {
-    ensureAudio();
-    [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.28, 'triangle', 0.05, i * 0.12));
-  }
-
-  function toggleMusic() {
-    musicOn = !musicOn;
-    ensureAudio();
-    musicBtn.textContent = musicOn ? '關閉音樂' : '開啟音樂';
-    if (!musicOn) {
-      clearInterval(musicTimer);
-      musicTimer = null;
-      return;
+    $('s1').disabled = locked;
+    $('s2').disabled = locked || t.ammo === 0;
+    $('s1').setAttribute('aria-pressed', String(t.weapon === 1));
+    $('s2').setAttribute('aria-pressed', String(t.weapon === 2));
+    $('s2').textContent = `S2 ${MODELS[t.model].s2} · ${t.ammo} 發`;
+    for (const id of ['fireBtn', 'angle', 'power', 'angleLeftBtn', 'angleRightBtn', 'powerDownBtn', 'powerUpBtn']) {
+      $(id).disabled = locked;
     }
-    const melody = [262, 330, 392, 330, 294, 349, 440, 349];
-    const bass = [131, 131, 147, 147, 165, 165, 147, 147];
-    musicTimer = setInterval(() => {
-      if (!musicOn) return;
-      const i = musicStep % melody.length;
-      playTone(melody[i], 0.22, 'sine', 0.018);
-      if (i % 2 === 0) playTone(bass[i], 0.36, 'triangle', 0.012);
-      musicStep++;
-    }, 420);
+    $('fireBtn').textContent = state.gameOver ? '對戰結束' : locked ? '射擊處理中…' : `◎ 發射 S${t.weapon}！`;
+
+    const turnLabel = state.gameOver ? '遊戲結束' : `${t.name} 回合`;
+    $('turnText').textContent = turnLabel;
+    $('windText').textContent = windLabel();
+    $('roundText').textContent = `ROUND ${String(state.turnNumber).padStart(2, '0')}`;
+    $('windNext').textContent = state.mode === 'easy' ? '無風'
+      : state.mode === 'hard' ? '每回合變化'
+      : `再 ${3 - (state.turnNumber - 1) % 3} 回合變風`;
+
+    state.tanks.forEach((tank, i) => {
+      const active = !state.gameOver && i === state.current;
+      $('p' + i).classList.toggle('active', active);
+      $('badge' + i).textContent = active ? '行動中' : '';
+      $('type' + i).textContent = MODELS[tank.model].name;
+      $('ammo' + i).textContent = `特彈：${tank.ammo} 發`;
+      $('b' + i).textContent = [tank.buffs.double ? '雙發 ×2' : '', tank.buffs.big ? '威力 ×1.5' : '']
+        .filter(Boolean).join(' · ') || '無強化道具';
+    });
+    canvas.setAttribute('aria-label', `戰場畫面。${turnLabel}，第 ${state.turnNumber} 回合，風速 ${windLabel()}。`);
   }
 
-
-  function controlsLocked() {
-    return !!projectile || gameOver || tanks.some(t => t.falling);
+  function chooseWeapon(w) {
+    const t = currentTank();
+    if (controlsLocked() || (w === 2 && !t.ammo)) return;
+    t.weapon = w;
+    updateUI();
   }
 
   function adjustAngleFromDirection(dir) {
     if (controlsLocked()) return;
-    // dir = -1 means the left-side touch button / left keyboard direction.
-    // Player 1 faces right, so left raises angle; Player 2 faces left, so left lowers angle.
-    const delta = current === 0 ? -dir : dir;
+    // dir = -1 表示「左」。玩家 A 面向右，按左是抬高角度；玩家 B 相反。
+    const delta = state.current === 0 ? -dir : dir;
     angleInput.value = clamp(Number(angleInput.value) + delta, 0, 180);
     saveCurrentPlayerControls();
     updateUI();
@@ -928,60 +2144,476 @@
     updateUI();
   }
 
+  // ----- 選車 -----
+  function buildGarage() {
+    for (let i = 0; i < 2; i++) {
+      const root = $('choices' + i);
+      root.replaceChildren();
+      for (const [key, m] of Object.entries(MODELS)) {
+        const k = Number(key);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = m.name;
+        const d = document.createElement('small');
+        d.textContent = m.desc;
+        b.append(d);
+        b.addEventListener('click', () => { selected[i] = k; refreshGarage(); });
+        root.append(b);
+      }
+    }
+  }
+
+  function refreshGarage() {
+    const dpr = clamp(window.devicePixelRatio || 1, 1, 3);
+    for (let i = 0; i < 2; i++) {
+      Array.from($('choices' + i).children).forEach((b, k) => b.setAttribute('aria-pressed', String(selected[i] === k + 1)));
+      const cv = $('preview' + i);
+      if (cv.width !== 220 * dpr) { cv.width = 220 * dpr; cv.height = 100 * dpr; }
+      const c = cv.getContext('2d');
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, 220, 100);
+      const bg = c.createLinearGradient(0, 0, 0, 100);
+      bg.addColorStop(0, '#1a201c');
+      bg.addColorStop(1, '#0f1311');
+      c.fillStyle = bg;
+      c.fillRect(0, 0, 220, 100);
+      c.strokeStyle = 'rgba(245,184,65,.08)';
+      c.lineWidth = 1;
+      for (let x = 10; x < 220; x += 20) line(c, x, 0, x, 100);
+      for (let y = 10; y < 100; y += 20) line(c, 0, y, 220, y);
+      c.strokeStyle = 'rgba(245,184,65,.5)';
+      line(c, 20, 90.5, 200, 90.5);
+      c.translate(110, 54);
+      c.scale(2, 2);
+      drawTankSprite(c, selected[i], TEAMS[i], i ? -Math.PI * 3 / 4 : -Math.PI / 4, false, i ? -1 : 1);
+    }
+  }
+
+  function openGarage() {
+    for (const id of ['history', 'settings', 'help']) if ($(id).open) $(id).close();
+    buildGarage();
+    refreshGarage();
+    if (!$('garage').open) $('garage').showModal();
+    updateUI();
+  }
+
+  // ----- 確認對話框（取代會卡住頁面的 confirm()） -----
+  let confirmAction = null;
+  function askConfirm(message, yesLabel, action) {
+    $('confirmMsg').textContent = message;
+    $('confirmYes').textContent = yesLabel;
+    confirmAction = action;
+    $('confirmDlg').showModal();
+  }
+
+  // ======================================================================
+  // 音訊（不支援 Web Audio 時安靜略過，不影響遊戲）
+  // ======================================================================
+  let audioCtx = null, audioFailed = false;
+
+  function ensureAudio() {
+    if (audioFailed) return null;
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) { audioFailed = true; return null; }
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    } catch (e) {
+      audioFailed = true;
+      return null;
+    }
+  }
+
+  function playTone(freq, duration, type = 'sine', gain = 0.04, when = 0) {
+    if (!audioCtx) return;
+    try {
+      const t0 = audioCtx.currentTime + when;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.03);
+    } catch (e) { /* 音效失敗不影響遊戲 */ }
+  }
+
+  function sfx(play) {
+    if (!settings.sfxOn || !ensureAudio()) return;
+    play();
+  }
+  const playShootSound = () => sfx(() => { for (let i = 0; i < 5; i++) playTone(180 - i * 18, 0.09, 'square', 0.045, i * 0.025); });
+  const playExplosionSound = () => sfx(() => { for (let i = 0; i < 8; i++) playTone(95 + Math.random() * 60, 0.16, 'sawtooth', 0.035, i * 0.018); });
+  const playTreasureSound = () => sfx(() => [660, 880, 1175].forEach((f, i) => playTone(f, 0.12, 'triangle', 0.035, i * 0.07)));
+  const playWinSound = () => sfx(() => [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.28, 'triangle', 0.05, i * 0.12)));
+  function playWindSound() {
+    // 不主動建立 AudioContext（開局時還沒有使用者手勢）
+    if (!settings.sfxOn || !audioCtx) return;
+    playTone(430, 0.12, 'triangle', 0.018, 0);
+    playTone(560, 0.12, 'triangle', 0.014, 0.09);
+  }
+
+  // ======================================================================
+  // 背景音樂：即時生成的多聲部配樂（D 小調），回合越多越緊張
+  //   聲部：和弦襯底、貝斯、琶音、鼓組、銅管重音、計時滴答、上升噪音
+  //   緊張度 0 偵察 → 1 交火 → 2 激戰 → 3 決戰：速度加快、聲部加入、和聲變暗
+  // ======================================================================
+  const midiHz = n => 440 * Math.pow(2, (n - 69) / 12);
+  // 每 4 小節一輪；[根音 MIDI, 和弦音程]
+  const PROGRESSIONS = [
+    [[50, [0, 3, 7]], [46, [0, 4, 7]], [53, [0, 4, 7]], [48, [0, 4, 7]]],      // Dm  B♭  F   C
+    [[50, [0, 3, 7]], [46, [0, 4, 7]], [43, [0, 3, 7]], [45, [0, 4, 7]]],      // Dm  B♭  Gm  A
+    [[50, [0, 3, 7]], [46, [0, 4, 7]], [43, [0, 3, 7]], [45, [0, 4, 7, 10]]],  // Dm  B♭  Gm  A7
+    [[50, [0, 3, 7]], [51, [0, 4, 7]], [50, [0, 3, 7]], [45, [0, 4, 7, 10]]],  // Dm  E♭  Dm  A7（弗里吉亞，最緊繃）
+  ];
+  const MUSIC_LEVELS = [
+    { bpm: 88,  name: '偵察', cutoff: 900 },
+    { bpm: 102, name: '交火', cutoff: 1500 },
+    { bpm: 118, name: '激戰', cutoff: 2400 },
+    { bpm: 136, name: '決戰', cutoff: 3800 },
+  ];
+  const MUSIC_VOLUME = 0.5;
+  const music = { bus: null, noise: null, timer: null, step: 0, bar: 0, nextTime: 0, level: 0, silent: false, outroDone: false };
+
+  const TURNS_PER_LEVEL = 12;
+  /** 每 12 回合升一級：1–12 偵察、13–24 交火、25–36 激戰、37 回合起決戰。 */
+  function musicLevel() {
+    return Math.min(3, Math.floor((state.turnNumber - 1) / TURNS_PER_LEVEL));
+  }
+
+  function buildMusicBus(ac) {
+    if (music.bus) return;
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.ratio.value = 4;
+    music.bus = ac.createGain();
+    music.bus.gain.value = 0;
+    music.bus.connect(comp).connect(ac.destination);
+    const buf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    music.noise = buf;
+  }
+
+  /** 一個振盪器聲部，可選低通濾波（濾波頻率可隨時間下滑，做出撥弦感）。 */
+  function mVoice(type, freq, t, dur, gain, opt = {}) {
+    const { attack = 0.005, release = 0.08, detune = 0, filter = null, filterEnd = null, q = 1, bend = null } = opt;
+    const ac = audioCtx;
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (bend) o.frequency.exponentialRampToValueAtTime(bend, t + dur);
+    o.detune.value = detune;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + attack);
+    g.gain.setValueAtTime(gain, t + Math.max(attack, dur - release));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let node = o;
+    if (filter) {
+      const f = ac.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(filter, t);
+      if (filterEnd) f.frequency.exponentialRampToValueAtTime(filterEnd, t + dur);
+      f.Q.value = q;
+      o.connect(f);
+      node = f;
+    }
+    node.connect(g).connect(music.bus);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  /** 噪音打擊（小鼓、鈸、上升音效）。 */
+  function mNoise(t, dur, gain, type, freq, opt = {}) {
+    const { freqEnd = null, attack = 0.002, swell = false } = opt;
+    const ac = audioCtx;
+    const src = ac.createBufferSource();
+    src.buffer = music.noise;
+    src.loop = true;
+    const f = ac.createBiquadFilter();
+    f.type = type;
+    f.frequency.setValueAtTime(freq, t);
+    if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+    const g = ac.createGain();
+    if (swell) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.95);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    } else {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    }
+    src.connect(f).connect(g).connect(music.bus);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + dur + 0.05);
+  }
+
+  const mKick = (t, gain = 0.8) => mVoice('sine', 150, t, 0.32, gain, { bend: 42, attack: 0.002, release: 0.25 });
+  function mSnare(t, gain = 0.3) {
+    mNoise(t, 0.18, gain, 'bandpass', 1800);
+    mVoice('triangle', 190, t, 0.1, gain * 0.5, { bend: 140 });
+  }
+  const mHat = (t, open = false, gain = 0.07) => mNoise(t, open ? 0.14 : 0.035, gain, 'highpass', 7500);
+  const mTom = (t, freq) => mVoice('sine', freq, t, 0.26, 0.4, { bend: freq * 0.6, attack: 0.002 });
+
+  function playStep(s, t, sd) {
+    const L = music.level;
+    const lv = MUSIC_LEVELS[L];
+    const [root, ivs] = PROGRESSIONS[L][music.bar];
+    const barDur = sd * 16;
+
+    // 和弦襯底：每小節一次，兩個微微走音的鋸齒波疊出厚度
+    if (s === 0) {
+      for (const iv of ivs.slice(0, 3)) {
+        for (const det of [-9, 9]) {
+          mVoice('sawtooth', midiHz(root + 12 + iv), t, barDur * 1.02, [0.026, 0.02, 0.018, 0.014][L],
+            { attack: 0.35, release: 0.5, detune: det, filter: lv.cutoff * 0.55, q: 0.7 });
+        }
+      }
+    }
+
+    // 貝斯：從長音 → 四分 → 八分（八度跳動）→ 十六分驅動
+    const bassHit =
+      L === 0 ? s === 0 || s === 8 :
+      L === 1 ? s % 4 === 0 :
+      L === 2 ? s % 2 === 0 :
+      true;
+    if (bassHit) {
+      const up = (L === 2 && s % 4 === 2) || (L === 3 && s % 4 === 2) ? 12 : 0;
+      const len = L === 0 ? sd * 7.5 : L === 1 ? sd * 3.5 : L === 2 ? sd * 1.7 : sd * 0.9;
+      const accent = L === 3 && s % 4 === 0 ? 1.25 : 1;
+      mVoice(L >= 2 ? 'sawtooth' : 'triangle', midiHz(root - 12 + up), t, len, 0.09 * accent,
+        { attack: 0.004, release: Math.min(0.1, len * 0.4), filter: 260 + L * 220, filterEnd: 140 + L * 60, q: 4 });
+    }
+
+    // 鼓組
+    if ((L === 1 && (s === 0 || s === 8)) || (L === 2 && (s === 0 || s === 8 || s === 10)) || (L === 3 && (s % 4 === 0 || s === 14))) {
+      mKick(t, L === 1 ? 0.6 : 0.8);
+    }
+    if (L >= 2 && (s === 4 || s === 12)) mSnare(t);
+    if (L === 3 && s === 15) mSnare(t, 0.12);
+    if (L === 1 && s % 4 === 2) mHat(t);
+    if (L === 2 && s % 2 === 0) mHat(t, false, s % 4 === 2 ? 0.08 : 0.05);
+    if (L === 3) mHat(t, s === 14, s % 2 ? 0.07 : 0.045);
+
+    // 琶音：和弦音上下循環，緊張度越高越密、越高、越亮
+    const arpHit = L === 0 ? s % 4 === 0 : L === 1 ? s % 2 === 0 : true;
+    if (arpHit) {
+      const tones = [ivs[0], ivs[1], ivs[2], ivs[0] + 12, ivs[2], ivs[1]];
+      const n = root + (L >= 2 ? 24 : 12) + tones[(s / (L === 0 ? 4 : L === 1 ? 2 : 1)) % tones.length | 0];
+      mVoice(L >= 3 ? 'square' : 'triangle', midiHz(n), t, sd * (L === 0 ? 3 : 0.9), L === 0 ? 0.045 : 0.026,
+        { attack: 0.003, release: sd * 0.6, filter: lv.cutoff * 1.4, filterEnd: 500, q: 2 });
+    }
+
+    // 銅管重音：激戰以後在小節開頭（決戰時加第 11 拍）打出和弦
+    if (L >= 2 && (s === 0 || (L === 3 && s === 10))) {
+      for (const iv of ivs) {
+        mVoice('sawtooth', midiHz(root + 12 + iv), t, 0.22, 0.03, { attack: 0.01, release: 0.15, filter: 3200, filterEnd: 600, q: 3 });
+      }
+    }
+
+    // 計時滴答：像倒數計時器一樣催促
+    if ((L === 2 && s % 4 === 0) || (L === 3 && s % 2 === 0)) {
+      mVoice('sine', s % 8 === 0 ? 1760 : 1320, t, 0.03, L === 3 ? 0.03 : 0.02, { attack: 0.001, release: 0.02 });
+    }
+
+    // 每 4 小節的最後一小節：上升噪音（激戰起）＋ 鼓花（決戰）
+    if (L >= 2 && music.bar === 3 && s === 0) mNoise(t, barDur, 0.07, 'highpass', 400, { freqEnd: 6000, swell: true });
+    if (L === 3 && music.bar === 3 && s >= 12) mTom(t, [190, 160, 130, 100][s - 12]);
+  }
+
+  /** 對戰結束：勝利用大調和弦收尾（平手維持小調），加一記鈸。 */
+  function playOutro(t, draw) {
+    const ivs = draw ? [0, 3, 7, 12] : [0, 4, 7, 12];
+    for (const iv of ivs) {
+      for (const det of [-8, 8]) mVoice('sawtooth', midiHz(50 + iv), t, 3.2, 0.02, { attack: 0.05, release: 2.2, detune: det, filter: 2200, filterEnd: 600 });
+    }
+    mVoice('sawtooth', midiHz(38), t, 2.5, 0.08, { release: 1.8, filter: 400 });
+    mKick(t, 0.9);
+    mNoise(t, 2.2, 0.12, 'highpass', 5000);
+  }
+
+  function startBar() {
+    if (state.gameOver) {
+      if (!music.outroDone) {
+        music.outroDone = true;
+        playOutro(music.nextTime, !state.tanks.some(t => t.alive));
+      }
+      music.silent = true;
+      return;
+    }
+    if (music.outroDone) {     // 新的一局：從頭開始
+      music.outroDone = false;
+      music.bar = 0;
+    }
+    music.silent = false;
+    const lv = musicLevel();
+    if (lv > music.level) {
+      state.toast = `♫ 戰況升溫：${MUSIC_LEVELS[lv].name}`;
+      state.toastUntil = state.clock + 1600;
+    }
+    music.level = lv;
+  }
+
+  function scheduleMusic() {
+    const ac = audioCtx;
+    if (!ac || !settings.musicOn) return;
+    if (document.hidden) { music.nextTime = ac.currentTime + 0.1; return; }
+    if (music.nextTime < ac.currentTime - 0.2) music.nextTime = ac.currentTime + 0.05;   // 從停頓中恢復
+    while (music.nextTime < ac.currentTime + 0.15) {
+      const sd = 60 / MUSIC_LEVELS[music.level].bpm / 4;
+      if (music.step === 0) startBar();
+      try {
+        if (!music.silent) playStep(music.step, music.nextTime, sd);
+      } catch (e) { /* 單一音符失敗不影響後續 */ }
+      music.nextTime += 60 / MUSIC_LEVELS[music.level].bpm / 4;
+      music.step = (music.step + 1) % 16;
+      if (music.step === 0) music.bar = (music.bar + 1) % 4;
+    }
+  }
+
+  function setMusic(on) {
+    const ac = on ? ensureAudio() : audioCtx;
+    if (on && !ac) {
+      setStatus('此瀏覽器不支援音效');
+      on = false;
+    }
+    settings.musicOn = on;
+    $('musicBtn').textContent = `♫ 音樂：${on ? '開' : '關'}`;
+    $('musicBtn').setAttribute('aria-pressed', String(on));
+    if (!ac) return;
+    try {
+      buildMusicBus(ac);
+      const now = ac.currentTime;
+      music.bus.gain.cancelScheduledValues(now);
+      music.bus.gain.setValueAtTime(music.bus.gain.value, now);
+      if (on) {
+        music.bus.gain.linearRampToValueAtTime(MUSIC_VOLUME, now + 1.2);
+        Object.assign(music, { step: 0, bar: 0, nextTime: now + 0.06, level: musicLevel(), silent: false, outroDone: false });
+        clearInterval(music.timer);
+        music.timer = setInterval(scheduleMusic, 25);
+      } else {
+        music.bus.gain.linearRampToValueAtTime(0, now + 0.4);
+        clearInterval(music.timer);
+        music.timer = null;
+      }
+    } catch (e) {
+      settings.musicOn = false;
+    }
+  }
+
+  // ======================================================================
+  // 事件
+  // ======================================================================
+  const holdStoppers = [];
   function bindHoldButton(btn, action) {
     let timer = null;
-    let repeating = false;
-    const stop = (e) => {
+    const stop = e => {
       if (e) e.preventDefault();
       clearTimeout(timer);
       clearInterval(timer);
       timer = null;
-      repeating = false;
     };
-    const start = (e) => {
+    btn.addEventListener('pointerdown', e => {
       e.preventDefault();
       ensureAudio();
       action();
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        repeating = true;
-        clearInterval(timer);
-        timer = setInterval(action, 90);
-      }, 320);
-    };
-    btn.addEventListener('pointerdown', start);
-    btn.addEventListener('pointerup', stop);
-    btn.addEventListener('pointercancel', stop);
-    btn.addEventListener('pointerleave', stop);
-    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      timer = setTimeout(() => { timer = setInterval(action, 90); }, 320);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) btn.addEventListener(type, stop);
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+    holdStoppers.push(stop);
   }
+  window.addEventListener('blur', () => holdStoppers.forEach(stop => stop()));
+
+  bindHoldButton($('angleLeftBtn'), () => adjustAngleFromDirection(-1));
+  bindHoldButton($('angleRightBtn'), () => adjustAngleFromDirection(1));
+  bindHoldButton($('powerDownBtn'), () => adjustPower(-1));
+  bindHoldButton($('powerUpBtn'), () => adjustPower(1));
 
   angleInput.addEventListener('input', () => { saveCurrentPlayerControls(); updateUI(); });
   powerInput.addEventListener('input', () => { saveCurrentPlayerControls(); updateUI(); });
-  windModeInput.addEventListener('change', () => { updateWindForTurn(true); updateUI(); });
-  fireBtn.addEventListener('click', fire);
-  resetBtn.addEventListener('click', resetGame);
-  musicBtn.addEventListener('click', toggleMusic);
+  $('s1').addEventListener('click', () => chooseWeapon(1));
+  $('s2').addEventListener('click', () => chooseWeapon(2));
+  $('fireBtn').addEventListener('click', () => { ensureAudio(); fire(); });
 
-  window.addEventListener('keydown', (e) => {
-    if (controlsLocked()) return;
+  $('musicBtn').addEventListener('click', () => setMusic(!settings.musicOn));
+  $('historyBtn').addEventListener('click', showHistory);
+  $('settingsBtn').addEventListener('click', () => { $('settings').showModal(); updateUI(); });
+  $('helpBtn').addEventListener('click', () => { $('help').showModal(); updateUI(); });
+  $('closeSettings').addEventListener('click', () => $('settings').close());
+  $('closeHelp').addEventListener('click', () => $('help').close());
+  $('historyClose').addEventListener('click', () => $('history').close());
+  $('sfxBtn').addEventListener('click', () => {
+    settings.sfxOn = !settings.sfxOn;
+    $('sfxBtn').textContent = `音效：${settings.sfxOn ? '開' : '關'}`;
+    $('sfxBtn').setAttribute('aria-pressed', String(settings.sfxOn));
+  });
+  $('sceneMode').addEventListener('change', () => {
+    settings.scene = $('sceneMode').value;
+    try { localStorage.setItem(SCENE_KEY, settings.scene); } catch (e) { /* 存不了也照樣切換 */ }
+    resolveScene();
+    applyScene();
+  });
+  $('resetBtn').addEventListener('click', () => {
+    $('settings').close();
+    askConfirm('重新開始本局？目前的進度會消失。', '重新開始', openGarage);
+  });
+  $('historyClear').addEventListener('click', () => {
+    askConfirm('清除最近五場對戰紀錄？此動作無法復原。', '清除紀錄', clearHistory);
+  });
+  $('historyRestart').addEventListener('click', () => { if (state.gameOver) openGarage(); });
+  $('rematch').addEventListener('click', () => { if (state.gameOver) openGarage(); });
+  $('confirmYes').addEventListener('click', () => {
+    const action = confirmAction;
+    confirmAction = null;
+    $('confirmDlg').close();
+    if (action) action();
+  });
+  $('confirmNo').addEventListener('click', () => $('confirmDlg').close());
+  $('confirmDlg').addEventListener('close', () => { confirmAction = null; });
+  for (const id of DIALOG_IDS) $(id).addEventListener('close', updateUI);
+
+  $('garage').addEventListener('cancel', e => e.preventDefault());
+  $('startBattle').addEventListener('click', () => { $('garage').close(); resetGame(); });
+
+  window.addEventListener('keydown', e => {
+    if (controlsLocked() || (e.target instanceof Element && e.target.closest('dialog'))) return;
     let handled = true;
     if (e.key === 'ArrowLeft') adjustAngleFromDirection(-1);
     else if (e.key === 'ArrowRight') adjustAngleFromDirection(1);
     else if (e.key === 'ArrowUp') adjustPower(1);
     else if (e.key === 'ArrowDown') adjustPower(-1);
-    else if (e.code === 'Space') fire();
+    else if (e.key === '1') chooseWeapon(1);
+    else if (e.key === '2') chooseWeapon(2);
+    else if (e.code === 'Space') { if (!e.repeat) { ensureAudio(); fire(); } }
     else handled = false;
     if (handled) e.preventDefault();
   });
 
-  bindHoldButton(angleLeftBtn, () => adjustAngleFromDirection(-1));
-  bindHoldButton(angleRightBtn, () => adjustAngleFromDirection(1));
-  bindHoldButton(powerDownBtn, () => adjustPower(-1));
-  bindHoldButton(powerUpBtn, () => adjustPower(1));
-  mobileFireBtn.addEventListener('click', (e) => { e.preventDefault(); ensureAudio(); fire(); });
+  if ('ResizeObserver' in window) new ResizeObserver(resizeCanvas).observe(canvas);
+  window.addEventListener('resize', resizeCanvas);
 
+  // ======================================================================
+  // 啟動
+  // ======================================================================
+  loadHistory();
+  loadScenePref();
+  resolveScene();
+  resizeCanvas();
+  paintStaticLayers();
   resetGame();
+  openGarage();
+  requestAnimationFrame(loop);
 })();
 </script>
 </body>
