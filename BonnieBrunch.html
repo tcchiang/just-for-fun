@@ -2,198 +2,352 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>兔兔開心早午餐 mobile v4</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<!--
+  SECURITY HARDENED v8.4 — 資安設計與維護注意事項
+  1. 單一離線 HTML；不使用外部套件、資源、追蹤或網路 API。
+  2. CSP 僅允許 SHA-256 核准的內嵌 script；禁止外部資源與連線。
+     CSP 並非完整網路沙箱；不得新增外部導向或連結。
+  3. 修改 script 後必須重新計算其完整內容（含前後換行）的 SHA-256，
+     以 Base64 編碼更新 script-src；以 UTF-8、LF 換行計算。
+     不得為方便維護而恢復 script-src unsafe-inline 或 unsafe-eval。
+  4. style-src 保留 unsafe-inline 以支援既有 SVG、CSS 與動態樣式。
+  5. 純文字使用 textContent；HTML/SVG 模板僅使用可信內部資料，
+     文字插值須跳脫；不得將未驗證的使用者輸入交給 innerHTML。
+  6. localStorage 僅保存遊戲設定與進度；不儲存個資或憑證。
+     保留原版鍵值與驗證機制；不得使用 localStorage.clear()。
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ji3oGsFBJpji/vgbLRe6AnZ+xJwPqyIaQpXNENsek70='; script-src-attr 'none'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; child-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'" />
+<meta name="referrer" content="no-referrer" />
+<title>兔兔開心早午餐 v8.4 Security Hardened</title>
 <style>
-  :root{
-    --bg:#fff7e8; --panel:#fffdf7; --pink:#ff9fbc; --pink2:#ffd7e3; --mint:#aee8d7;
-    --yellow:#ffe28a; --brown:#8b5a3c; --blue:#a7d8ff; --green:#b9e88b; --red:#ff8b8b;
-    --shadow: 0 8px 18px rgba(120,80,40,.18);
-  }
-  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
-  body{margin:0;font-family:"Microsoft JhengHei", system-ui, sans-serif;background:linear-gradient(#fff4dc,#ffeef6);color:#6d4328;overflow:hidden;display:flex;justify-content:center;align-items:center;min-height:100vh;}
-  #game{width:40vw;min-width:520px;max-width:760px;height:100vh;display:flex;flex-direction:column;position:relative;background:#fff7e8;box-shadow:0 0 0 6px rgba(255,255,255,.65),0 12px 36px rgba(120,80,40,.22);overflow:hidden;}
-  .topbar{height:64px;display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#fffaf0;border-bottom:4px solid #ffe1b5;box-shadow:0 2px 8px rgba(0,0,0,.06);z-index:5;}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:22px;color:#8b4a2c;}
-  .bunnyLogo{width:42px;height:42px;border-radius:50%;background:#fff;border:3px solid #ffadc5;position:relative;box-shadow:var(--shadow);}
-  .bunnyLogo:before,.bunnyLogo:after{content:"";position:absolute;width:13px;height:28px;background:#fff;border:3px solid #ffadc5;border-radius:14px;top:-22px;}
-  .bunnyLogo:before{left:7px;transform:rotate(-12deg)} .bunnyLogo:after{right:7px;transform:rotate(12deg)}
-  .hud{display:flex;gap:10px;align-items:center;font-weight:800;font-size:17px;}
-  .pill{background:#fff;border:3px solid #ffd39b;border-radius:22px;padding:6px 12px;box-shadow:0 3px 0 #f0bc7d;white-space:nowrap;}
-  .incomePill{font-size:23px;padding:7px 14px;border-color:#ffc05c;box-shadow:0 4px 0 #d89b44;background:#fffdf2;}
-  .incomePill #score{font-size:30px;color:#2d9a57;font-weight:1000;}
-  .main{flex:1;display:grid;grid-template-rows:34% 28% 38%;min-height:0;}
-  .customers{position:relative;background:linear-gradient(#bde9ff 0 55%,#d9f7cf 56% 100%);border-bottom:4px solid #b6e0a3;overflow:hidden;}
-  .sun{position:absolute;right:40px;top:24px;width:58px;height:58px;background:#ffe56f;border-radius:50%;box-shadow:0 0 0 10px rgba(255,229,111,.25);} 
-  .cloud{position:absolute;left:70px;top:25px;width:90px;height:32px;background:white;border-radius:30px;opacity:.9;}
-  .cloud:before,.cloud:after{content:"";position:absolute;background:white;border-radius:50%;}.cloud:before{width:42px;height:42px;left:12px;top:-20px}.cloud:after{width:35px;height:35px;left:45px;top:-14px}
-  #customerRow{position:absolute;left:2%;right:2%;bottom:8px;display:flex;justify-content:center;gap:12px;align-items:flex-end;}
-  .customer{width:18%;max-width:130px;min-width:80px;position:relative;text-align:center;transition:.2s;}
-  .orderBubble{position:absolute;left:50%;top:-68px;transform:translateX(-50%);background:white;border:3px solid #ffcf87;border-radius:16px;padding:6px;min-width:78px;min-height:48px;box-shadow:var(--shadow);font-size:26px;display:flex;align-items:center;justify-content:center;gap:3px;}
-  .orderBubble:after{content:"";position:absolute;bottom:-10px;left:40%;border-width:10px 8px 0 8px;border-style:solid;border-color:#ffcf87 transparent transparent transparent;}
-  .patience{height:10px;background:#fff4e8;border-radius:10px;border:2px solid white;overflow:hidden;margin:3px auto 3px;width:78%;box-shadow:0 2px 0 rgba(120,80,40,.10);}
-  .patience span{display:block;height:100%;width:100%;transition:width .2s;background:#79d772;}
-  .patience.green span{background:#79d772;}
-  .patience.yellow span{background:#ffd85c;}
-  .patience.red span{background:#ff7777;}
-  .animal{touch-action:manipulation;font-size:58px;filter:drop-shadow(0 5px 0 rgba(0,0,0,.08));cursor:pointer;line-height:1;}
-  .animal:hover{transform:translateY(-2px)}
-  .custName{background:#fff;border:2px solid #ffd3a2;border-radius:12px;font-size:13px;font-weight:800;padding:1px 4px;display:inline-block;}
-  .truck{position:relative;background:#fff4db;display:flex;align-items:center;justify-content:center;gap:16px;border-bottom:4px solid #ffd39b;overflow:hidden;}
-  .bunnyChef{width:105px;text-align:center;font-size:58px;animation:bob 2s infinite ease-in-out;}
-  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-  .speech{position:absolute;left:18px;top:10px;background:white;border:3px solid #ffd39b;border-radius:18px;padding:8px 12px;font-weight:900;color:#8b4a2c;box-shadow:var(--shadow);max-width:280px;}
-  .plates{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:70%;}
-  .plate{touch-action:manipulation;width:72px;height:72px;border-radius:18px;background:#fff;border:3px solid #d7c9ff;box-shadow:0 4px 0 #b8a8ee;display:flex;align-items:center;justify-content:center;font-size:34px;cursor:pointer;position:relative;}
-  .plate.selected{outline:5px solid #ff8db3;transform:scale(1.06)}
-  .plate .small{position:absolute;right:4px;bottom:2px;font-size:14px;background:#ffefb0;border-radius:8px;padding:0 4px;font-weight:bold;}
-  .workshop{background:linear-gradient(#fffdf7,#fff1dc);padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px;overflow:auto;}
-  .section{background:rgba(255,255,255,.85);border:3px solid #ffd9ad;border-radius:22px;padding:8px;box-shadow:var(--shadow);min-height:0;}
-  .sectionTitle{font-weight:900;font-size:16px;margin-bottom:6px;color:#8b4a2c;}
-  .buttons{display:flex;gap:8px;flex-wrap:wrap;}
-  button{touch-action:manipulation;font-family:inherit;border:0;border-radius:18px;background:#fff;box-shadow:0 4px 0 #d7b380;border:3px solid #ffcd87;color:#75472c;font-weight:900;font-size:16px;padding:8px 10px;cursor:pointer;min-height:46px;}
-  button:active{transform:translateY(3px);box-shadow:0 1px 0 #d7b380;}
-  .soundBtn{min-height:38px;width:44px;padding:4px;border-radius:16px;background:#fff8cc;border-color:#ffe28a;box-shadow:0 4px 0 #e6c85a;font-size:20px;}
-  button.locked{filter:grayscale(1);opacity:.45;pointer-events:none;}
-  .machine{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#fff7ef;border:2px dashed #ffc98d;border-radius:16px;padding:6px;margin-bottom:6px;}
-  .machineName{font-weight:900;min-width:76px;}
-  .progress{flex:1;height:16px;border-radius:12px;background:#eadbc8;overflow:hidden;border:2px solid white;}
-  .progress span{display:block;height:100%;width:0;background:#ffd85c;transition:width .1s linear;}
-  .machine.idle .progress span{background:#eadbc8;width:0!important;}
-  .machine.cook .progress span{background:#ffd85c;}
-  .machine.ready .progress span{background:#79d772;width:100%!important;}
-  .machine.burn .progress span{background:#94624b;width:100%!important;}
-  .takeBtn{min-width:58px;padding:5px 8px;font-size:14px;min-height:34px;background:#fff;}
-  .takeBtn.idle{background:#fff;border-color:#ffcd87;box-shadow:0 4px 0 #d7b380;color:#75472c;}
-  .takeBtn.cook{background:#fff0a6;border-color:#ffd85c;box-shadow:0 4px 0 #d8b54a;color:#7a5b00;}
-  .takeBtn.ready{background:#c8f5bd;border-color:#79d772;box-shadow:0 4px 0 #55ad4f;color:#2c6b2e;}
-  .takeBtn.burn{background:#a97855;border-color:#94624b;box-shadow:0 4px 0 #6e4836;color:#fffdf7;}
-  .bigBtn.disabled{filter:grayscale(1);opacity:.45;pointer-events:none;background:#ddd;border-color:#bbb;box-shadow:0 5px 0 #aaa;color:#777;}
-  .statsWrap{margin:12px auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:210px;overflow:auto;text-align:left;}
-  .statCard{background:#fff7e8;border:3px solid #ffd9ad;border-radius:16px;padding:8px;font-weight:900;display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;}
-  .statIcon .foodSvg{width:40px;height:40px;}
-  .statName{color:#8b4a2c;font-size:14px;}
-  .statNums{grid-column:1 / span 2;display:flex;justify-content:space-between;gap:5px;font-size:13px;}
-  .soldNum{color:#2d9a57}.failNum{color:#e05252}.burnNum{color:#7a4b2d}
-  .toast{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);background:#fff;border:4px solid #ffb4cc;border-radius:26px;padding:18px 26px;font-size:28px;font-weight:900;color:#ff6597;box-shadow:var(--shadow);z-index:30;animation:pop .8s ease forwards;pointer-events:none;text-align:center;}
-  @keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-65%) scale(1)}}
-  .modal{position:absolute;inset:0;background:rgba(90,60,35,.35);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;}
-  .card{background:#fffdf7;border:5px solid #ffbdd1;border-radius:30px;box-shadow:var(--shadow);padding:24px;max-width:620px;width:min(95vw,620px);text-align:center;}
-  .card h1{margin:0 0 10px;color:#ff6c9b;font-size:34px}.card p{font-size:18px;line-height:1.6;font-weight:700}.stars{font-size:42px;letter-spacing:8px;margin:14px}.bigBtn{background:#ffbdd1;border-color:#ff8db3;box-shadow:0 5px 0 #d9789a;font-size:22px;padding:12px 22px;margin:6px;}
-  .levelGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0}.levelBtn{padding:10px 6px;font-size:15px;}
-  .hint{font-size:14px;color:#9a7154}.recipe{font-size:14px;text-align:left;background:#fff3dd;border-radius:18px;padding:10px;margin:10px auto;max-width:440px;}
+/* ==========================================================================
+   兔兔開心早午餐 v8.4 Security Hardened 樣式
+   結構：1) 基礎（桌機）  2) 行動裝置（≤900px 或觸控）  3) 窄螢幕（≤760px）
+         4) 矮螢幕  5) 減少動態
+   ========================================================================== */
+:root{ --shadow:0 8px 18px rgba(120,80,40,.18); }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
+html{touch-action:manipulation;}
 
-  .foodSvg{width:46px;height:46px;display:inline-block;vertical-align:middle;}
-  .orderBubble .foodSvg{width:44px;height:44px;}
-  .orderBubble.combo{min-width:104px;max-width:150px;flex-wrap:wrap;gap:1px;line-height:1;}
-  .orderBubble.combo .foodSvg{width:38px;height:38px;}
-  .customer .patience{order:3;}
-  .moneyPop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:34px;font-weight:900;color:#2d9a57;background:#fffdf7;border:3px solid #9ee6c5;border-radius:18px;padding:6px 12px;box-shadow:var(--shadow);z-index:31;animation:moneyUp .9s ease forwards;pointer-events:none;}
-  @keyframes moneyUp{0%{opacity:0;transform:translate(-50%,-35%) scale(.75)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}100%{opacity:0;transform:translate(-50%,-95%) scale(1)}}
-  .plate .foodSvg{width:58px;height:58px;}
-  .btnIcon{display:inline-flex;align-items:center;gap:6px;}
-  .btnIcon .foodSvg{width:28px;height:28px;}
-  .tinyIcon{width:22px;height:22px;display:inline-block;vertical-align:-5px;}
-  svg.foodSvg *{vector-effect:non-scaling-stroke;}
-  .previewGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0;text-align:left}.previewBox{background:#fff7e8;border:3px solid #ffd9ad;border-radius:18px;padding:10px;font-weight:800}.previewBox b{color:#8b4a2c}.previewList{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.previewChip{display:inline-flex;align-items:center;gap:4px;background:white;border:2px solid #ffd39b;border-radius:14px;padding:4px 8px;font-size:13px}.previewChip .foodSvg{width:30px;height:30px}.previewOrder{display:inline-flex;align-items:center;background:white;border:2px solid #d7c9ff;border-radius:14px;padding:3px 5px}.previewOrder .foodSvg{width:32px;height:32px}.previewActions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px}.cancelBtn{background:#fff;border-color:#c9d8e8;box-shadow:0 5px 0 #9fb5c8}.infoBtn{background:#fff8cc;border-color:#ffe28a;box-shadow:0 5px 0 #e6c85a}.levelBtn small{display:block;font-size:11px;color:#9a7154;margin-top:2px}
-@media (max-width: 760px){
-  body{display:block;overflow:hidden;}
-  #game{width:100vw;min-width:0;max-width:none;height:100dvh;box-shadow:none;}
-  .topbar{height:58px;padding:6px;gap:4px}.brand{font-size:16px;gap:6px}.bunnyLogo{width:34px;height:34px}.bunnyLogo:before,.bunnyLogo:after{width:10px;height:22px;top:-18px}.hud{font-size:12px;gap:3px}.pill{padding:4px 5px;border-width:2px}.incomePill{font-size:15px;padding:4px 6px}.incomePill #score{font-size:20px}.soundBtn{width:38px;min-height:34px;font-size:18px}
-  .main{grid-template-rows:35% 25% 40%;}
-  #customerRow{left:1%;right:1%;gap:3px;justify-content:space-around;bottom:6px;}
-  .customer{width:19%;min-width:0;max-width:none;}
-  .animal{font-size:42px;}
-  .custName{font-size:11px;padding:0 3px;}
-  .patience{width:86%;height:8px;margin:2px auto;}
-  .orderBubble{top:-54px;min-width:54px;min-height:40px;max-width:72px;padding:3px;border-width:2px;border-radius:12px;font-size:18px;gap:1px;box-shadow:0 4px 10px rgba(120,80,40,.14);}
-  .orderBubble:after{bottom:-8px;border-width:8px 6px 0 6px;}
-  .orderBubble .foodSvg{width:30px;height:30px;}
-  .orderBubble.combo{min-width:58px;max-width:74px;gap:0;padding:2px;}
-  .orderBubble.combo .foodSvg{width:25px;height:25px;}
-  .truck{gap:6px;justify-content:center;align-items:center;}
-  .bunnyChef{font-size:38px;width:48px;}
-  .speech{font-size:11px;max-width:112px;padding:4px 6px;left:4px;top:4px;border-width:2px;border-radius:12px;}
-  .plates{display:grid;grid-template-columns:repeat(3,54px);grid-auto-rows:54px;gap:6px;max-width:none;align-items:center;justify-content:center;margin-left:8px;}
-  .plate{width:54px;height:54px;font-size:26px;border-radius:14px;border-width:2px;box-shadow:0 3px 0 #b8a8ee;}
-  .plate.selected{outline:3px solid #ff8db3;transform:scale(1.04)}
-  .plate .foodSvg{width:45px;height:45px;}
-  .plate .small{font-size:11px;right:2px;bottom:1px;}
-  .workshop{grid-template-columns:1fr;padding:7px;gap:7px;}
-  .section{border-radius:16px;padding:6px;border-width:2px;}
-  .sectionTitle{font-size:13px;margin-bottom:4px}.buttons{gap:6px}button{font-size:13px;min-height:36px;padding:5px 7px;border-radius:14px;border-width:2px}.machine{padding:5px;margin-bottom:5px}.machineName{font-size:13px;min-width:64px}.progress{height:13px}.takeBtn{min-height:30px;font-size:12px;min-width:54px}
-  .toast{top:72px;left:50%;max-width:74vw;padding:7px 10px;font-size:16px;border-width:3px;border-radius:15px;line-height:1.25;box-shadow:0 5px 14px rgba(120,80,40,.18);}
-  .moneyPop{font-size:24px;padding:4px 8px;}
-  .modal{align-items:flex-start;justify-content:center;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px;}
-  .card{width:96vw;max-width:96vw;max-height:calc(100dvh - 16px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px;border-width:4px;border-radius:22px;}
-  .card h1{font-size:24px}.card p{font-size:14px;line-height:1.45}.bigBtn{font-size:17px;min-height:42px;padding:9px 14px}.levelGrid{grid-template-columns:repeat(2,1fr);gap:7px}.recipe{font-size:12px;padding:8px;margin:8px auto}.previewGrid{grid-template-columns:1fr;gap:7px}.previewBox{padding:8px;border-width:2px;border-radius:14px;font-size:13px}.previewChip{font-size:12px;padding:3px 6px}.previewChip .foodSvg{width:24px;height:24px}.previewOrder .foodSvg{width:26px;height:26px}.statsWrap{grid-template-columns:1fr;max-height:42vh}.statCard{padding:6px;border-width:2px}.stars{font-size:32px;margin:8px;}
-}
+body{margin:0;font-family:"Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(ellipse at top,#fff8e9,#e8d5bd);color:#684b38;overflow:hidden;display:flex;justify-content:center;align-items:center;min-height:100vh;}
+#game{width:40vw;min-width:520px;max-width:760px;height:100vh;display:flex;flex-direction:column;position:relative;background:#fff5e4;box-shadow:0 0 0 1px #d5b48f,0 12px 40px #88634133;overflow:hidden;}
 
-/* Strong mobile-only overrides: phones/tablets, without changing desktop layout */
-@media (max-width: 900px), (hover: none) and (pointer: coarse){
-  html, body{width:100%;height:100%;overflow:hidden;}
+/* ---------- 頂部列 ---------- */
+.topbar{flex:0 0 58px;height:58px;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 10px;background:#fffdf6;border-bottom:2px solid #d8b48c;box-shadow:0 2px 8px rgba(0,0,0,.06);z-index:5;}
+.brand{flex:0 0 42px;display:flex;align-items:center;gap:0;font-weight:900;font-size:0;color:#8b4a2c;}
+.bunnyLogo{width:42px;height:42px;border-radius:50%;position:relative;}
+.bunnyLogo svg{width:100%;height:100%;}
+.hud{flex:1;display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:center;gap:5px;min-width:0;font-weight:800;font-size:13px;}
+.pill{background:#fff;border:1px solid #e0c6a6;border-radius:10px;padding:5px 7px;white-space:nowrap;}
+.incomePill{background:#e7f1dc;border-color:#b8d3a5;font-size:16px;}
+.incomePill #score{font-size:25px;color:#397d48;font-weight:1000;}
+
+.audioControls{display:flex;align-items:center;justify-content:flex-end;gap:4px;position:relative;flex-shrink:0;margin-left:auto;padding-bottom:19px;}
+.audioControls [hidden]{display:none!important;}
+.audioControls button{flex-shrink:0;width:32px;min-height:30px;padding:2px;font-size:16px;}
+.soundBtn{border-radius:16px;background:#fff8cc;border-color:#ffe28a;box-shadow:none;}
+.musicBtn{background:#e9f3df;border-color:#b9d49f;box-shadow:0 4px 0 #9bbd82;}
+.musicBtn.off{background:#f1ece5;border-color:#d6cabb;box-shadow:0 4px 0 #c4b7a5;opacity:.78;}
+#homeToggle{min-width:30px;padding:3px;}
+.musicVolume{position:absolute;bottom:0;right:0;display:flex;align-items:center;gap:3px;height:16px;white-space:nowrap;font-size:10px;color:#795e48;}
+.musicVolume input{width:48px;min-width:0;margin:0;accent-color:#80a66b;touch-action:pan-y;}
+.musicVolume output{min-width:26px;text-align:right;font-variant-numeric:tabular-nums;}
+
+/* ---------- 主畫面三區 ---------- */
+.main{flex:1;display:grid;grid-template-rows:minmax(145px,1fr) auto auto;min-height:0;}
+
+/* 客人區 */
+.customers{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(#c7e8ef 0%,#e9f4df 72%,#b8d3a0 73%);border-bottom:5px solid #b28a61;}
+.customers:before{content:'';position:absolute;inset:0 0 auto;height:23px;z-index:1;border-radius:0 0 12px 12px;background:repeating-linear-gradient(90deg,var(--awning,#e9a0a4) 0 35px,#fff2d8 35px 70px);box-shadow:inset 0 -4px 5px #80543b26,0 3px 5px #80543b22;}
+.sun{position:absolute;right:40px;top:24px;width:58px;height:58px;background:#ffe56f;border-radius:50%;box-shadow:0 0 0 10px rgba(255,229,111,.25);}
+.cloud{position:absolute;left:70px;top:25px;width:90px;height:32px;background:#fff;border-radius:30px;opacity:.9;}
+.cloud:before,.cloud:after{content:"";position:absolute;background:#fff;border-radius:50%;}
+.cloud:before{width:42px;height:42px;left:12px;top:-20px;}
+.cloud:after{width:35px;height:35px;left:45px;top:-14px;}
+
+#customerRow{position:absolute;z-index:2;left:1%;right:1%;top:30px;bottom:4px;display:grid;grid-auto-flow:column;justify-items:center;align-items:end;gap:5px;}
+.customer{position:relative;grid-row:1;width:100%;max-width:140px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:2px;text-align:center;cursor:pointer;transition:.2s;animation:guestArrive .42s cubic-bezier(.2,.8,.25,1) both;animation-delay:var(--guest-delay,0ms);}
+.customer:focus-visible,.plate:focus-visible{outline:3px solid #6f9b68;outline-offset:2px;}
+.orderBubble{position:relative;width:100%;max-width:150px;min-height:50px;margin-bottom:6px;padding:4px;display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:2px;background:#fff;border:1.5px solid #d9b48a;border-radius:14px;box-shadow:0 3px 6px #79532c26;}
+.orderBubble:after{content:'';position:absolute;left:50%;bottom:-7px;width:11px;height:11px;background:#fff;border-right:1.5px solid #d9b48a;border-bottom:1.5px solid #d9b48a;transform:translateX(-50%) rotate(45deg);}
+/* 套餐：每列兩樣，三樣時排成上二下一，讓每個圖示約佔泡泡一半寬。 */
+.orderBubble.combo{flex-wrap:wrap;line-height:1;}
+.orderBubble .foodSvg{width:clamp(34px,5vw,66px);height:auto;min-width:0;flex:0 1 66px;}
+.orderBubble.combo .foodSvg{flex:0 0 47%;width:47%;max-width:62px;}
+.animal{display:flex;align-items:flex-end;justify-content:center;width:84px;max-width:100%;height:80px;min-height:122px;line-height:1;cursor:pointer;touch-action:manipulation;transform-origin:50% 100%;}
+.animal:hover{transform:translateY(-2px);}
+.animal svg{width:100%;height:100%;}
+.animalArt{display:block;width:clamp(64px,8vw,104px);height:auto;overflow:visible;filter:drop-shadow(0 4px 3px rgba(75,49,34,.17));transform-origin:50% 100%;}
+.patience{order:3;flex:none;width:78%;height:10px;margin:3px auto;background:#fff4e8;border:2px solid #fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 0 rgba(120,80,40,.10);}
+.patience span{display:block;width:100%;height:100%;background:#79d772;transition:width .25s ease,background-color .25s ease;}
+.patience.green span{background:#79d772;}
+.patience.yellow span{background:#ffd85c;}
+.patience.red span{background:#ff7777;}
+.custName{display:inline-block;padding:1px 4px;background:#fff9eb;border:0;border-radius:12px;font-size:11px;font-weight:800;}
+
+/* 客人心情動畫 */
+@keyframes guestArrive{0%{opacity:0;transform:translateY(13px) scale(.88)}70%{opacity:1;transform:translateY(-3px) scale(1.025)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes guestIdle{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-2px) rotate(-1deg)}70%{transform:translateY(0) rotate(1deg)}}
+@keyframes orderFloat{0%,100%{translate:0 0}50%{translate:0 -2px}}
+@keyframes guestWait{0%,100%{transform:rotate(0)}25%{transform:rotate(-1.2deg)}75%{transform:rotate(1.2deg)}}
+@keyframes guestUpset{0%,100%{transform:translateX(0)}25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
+.mood-happy .animalArt{animation:guestIdle 2.8s ease-in-out infinite;animation-delay:var(--guest-delay,0ms);}
+.mood-happy .orderBubble{animation:orderFloat 3.2s ease-in-out infinite;}
+.mood-waiting .animalArt{animation:guestWait 1.9s ease-in-out infinite;}
+.mood-upset .animalArt{animation:guestUpset 1.1s ease-in-out infinite;}
+
+/* 店面佈景 */
+#shopDecor{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;}
+/* 有風景佈景時，風景自帶太陽與天空，隱藏預設的太陽和雲。 */
+.customers:has(.shopProp.land) .sun,.customers:has(.shopProp.land) .cloud{display:none;}
+.shopProp{position:absolute;pointer-events:none;}
+.shopProp svg{width:100%;height:100%;display:block;}
+/* 佈景依實物屬性擺放（單位 --u＝容器高度 1% 與寬度 0.8% 取較小者，窄螢幕也不會過大）：
+   吊掛類（吊旗、招牌、兩盞吊燈）從遮陽棚垂下；落地類（菜單架、盆栽、玩偶）站在草地上、位於客人身後，高度依實物比例：菜單架約 90cm、盆栽約 60cm、玩偶約 30cm；
+   獎座擺在菜單架頂上，玩偶靠著盆栽坐。解鎖順序保證獎座出現時菜單架一定已存在。 */
+.customers,.decorPreview{container-type:size;}
+#shopDecor,.decorPreview{--u:min(1cqh,.8cqw);}
+.shopProp{aspect-ratio:160/112;}
+.shopProp.land{inset:0;width:100%;height:100%;aspect-ratio:auto;z-index:-1;opacity:.85;}
+.shopProp.flags{top:calc(var(--u)*4);left:0;width:100%;aspect-ratio:480/60;}
+.shopProp.sign{top:calc(var(--u)*5);left:50%;height:calc(var(--u)*27);transform:translateX(-50%);}
+.shopProp.lamp{top:0;height:calc(var(--u)*22);}
+.shopProp.lampL{left:calc(16% - var(--u)*15.7);}
+.shopProp.lampR{left:calc(84% - var(--u)*15.7);}
+.shopProp.menu{left:-1%;bottom:calc(var(--u)*3);height:calc(var(--u)*38);}
+.shopProp.award{left:calc(-1% + var(--u)*15);bottom:calc(var(--u)*36.8);height:calc(var(--u)*17);}
+.shopProp.plant{right:-1%;bottom:calc(var(--u)*2);height:calc(var(--u)*27);}
+.shopProp.mascot{right:calc(-1% + var(--u)*15);bottom:calc(var(--u)*0);height:calc(var(--u)*15);}
+.shopProp.flags svg{transform-origin:50% 0;animation:decorSway 6s ease-in-out infinite;}
+.shopProp.plant svg{transform-origin:50% 95%;animation:decorSway 8s ease-in-out infinite;}
+@keyframes decorSway{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.6deg)}}
+
+/* 出餐檯與盤子 */
+.truck{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:7px 8px 9px;overflow:visible;border-bottom:4px solid #b88c61;background:repeating-linear-gradient(3deg,transparent 0 12px,#7955380d 13px,transparent 14px 24px),repeating-linear-gradient(0deg,var(--wood1,#e8bd88) 0 38px,var(--wood2,#d5a574) 39px,var(--wood3,#efc995) 40px 76px);}
+.speech{max-width:100%;min-height:22px;padding:3px 8px;background:#fff8e9;border:0;border-radius:7px;font-size:12px;font-weight:900;color:#8b4a2c;text-align:center;}
+.plates{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;justify-content:center;gap:6px;width:100%;max-width:100%;margin:0;flex:none;}
+.plate{position:relative;width:100%;height:auto;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #c9c2ae;background:radial-gradient(circle,#fffdf7 0 62%,#e5dfd0 64% 67%,#fffdf7 69%);box-shadow:0 3px 2px #76533244;cursor:pointer;touch-action:manipulation;}
+.plate.selected{outline:3px solid #e28da0;transform:scale(1.06);}
+.plate .foodSvg{width:90%;height:90%;}
+.plate .small{position:absolute;right:4px;bottom:2px;padding:0 4px;background:#fff7df;border-radius:8px;font-size:10px;font-weight:bold;}
+
+/* 工作區 */
+.workshop{display:grid;grid-template-columns:1fr;grid-template-rows:auto auto;gap:6px;padding:7px;overflow:visible;background:#fff5e4;}
+.section{min-height:0;padding:6px;background:#fffaf0;border:1px solid #dfc09c;border-radius:12px;}
+.sectionTitle{margin-bottom:4px;font-size:13px;font-weight:900;color:#896143;}
+.buttons{display:flex;flex-wrap:wrap;gap:5px;}
+
+button{touch-action:manipulation;font-family:inherit;font-weight:900;font-size:16px;color:#75472c;background:#fff;border:3px solid #ffcd87;border-radius:18px;box-shadow:0 4px 0 #d7b380;padding:8px 10px;min-height:46px;cursor:pointer;}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #d7b380;}
+.buttons button{flex:1 1 auto;min-height:44px;padding:4px 6px;font-size:13px;border:1px solid #d9b68e;border-radius:10px;box-shadow:0 2px 0 #d9b68e;}
+.btnIcon{display:inline-flex;align-items:center;gap:3px;}
+.btnIcon .foodSvg{width:27px;height:27px;}
+
+/* 料理設備 */
+#machines{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;}
+.machine{display:grid;grid-template-columns:1fr;justify-items:center;align-items:center;gap:3px;min-width:0;margin:0;padding:4px;background:#fffdf6;border:1px solid #d9b68e;border-radius:11px;}
+.machine:not(.cook){cursor:pointer;touch-action:manipulation;}
+.machine.cook{cursor:default;background:#fff3c5;}
+.machine.ready{background:#e0efd5;}
+.machine.burn{background:#e5cbb8;}
+.machineName{min-width:0;text-align:center;font-size:12px;font-weight:900;line-height:1.1;}
+.machineArt{display:block;width:58px;height:43px;margin:auto;}
+.machine.cook .machineArt{animation:steamPulse 1.4s infinite alternate;}
+@keyframes steamPulse{to{transform:translateY(-2px)}}
+.progress{flex:1;width:94%;height:8px;background:#eadbc8;border:0;border-radius:12px;overflow:hidden;}
+.progress span{display:block;width:0;height:100%;background:#ffd85c;transition:width .1s linear;}
+/* 進度條寬度由 JS 以 inline style 設定，以下狀態需 !important 才能覆蓋。 */
+.machine.idle .progress span{background:#eadbc8;width:0!important;}
+.machine.cook .progress span{background:#ffd85c;}
+.machine.ready .progress span{background:#79d772;width:100%!important;}
+.machine.burn .progress span{background:#94624b;width:100%!important;}
+.machine .takeBtn{width:100%;min-width:0;min-height:34px;padding:3px;font-size:13px;border-width:1px;border-radius:8px;box-shadow:0 2px 0 #bba384;}
+.takeBtn.idle{background:#fff;border-color:#ffcd87;color:#75472c;}
+.takeBtn.cook{background:#fff0a6;border-color:#ffd85c;color:#7a5b00;}
+.takeBtn.ready{background:#c8f5bd;border-color:#79d772;color:#2c6b2e;}
+.takeBtn.burn{background:#a97855;border-color:#94624b;color:#fffdf7;}
+
+/* ---------- 食物圖示 ---------- */
+.foodSvg{width:46px;height:46px;display:inline-block;vertical-align:middle;filter:drop-shadow(0 2px 2px rgba(93,62,40,.13));}
+
+/* ---------- 提示訊息 ---------- */
+.toast{position:absolute;left:50%;top:60px;transform:translate(-50%,-50%);z-index:30;padding:5px 8px;background:#fff;border:4px solid #ffb4cc;border-radius:26px;box-shadow:var(--shadow);font-size:13px;font-weight:900;color:#ff6597;text-align:center;pointer-events:none;animation:pop .8s ease forwards;}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-65%) scale(1)}}
+.moneyPop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:31;padding:6px 12px;background:#fffdf7;border:3px solid #9ee6c5;border-radius:18px;box-shadow:var(--shadow);font-size:34px;font-weight:900;color:#2d9a57;pointer-events:none;animation:moneyUp .9s ease forwards;}
+@keyframes moneyUp{0%{opacity:0;transform:translate(-50%,-35%) scale(.75)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}100%{opacity:0;transform:translate(-50%,-95%) scale(1)}}
+
+/* ---------- 對話框 ---------- */
+.modal{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(90,60,35,.35);}
+.card{width:min(95vw,620px);max-width:620px;padding:24px;background:#fffdf6;border:2px solid #d6b28d;border-radius:22px;box-shadow:var(--shadow);text-align:center;}
+.card h1{margin:0 0 10px;font-size:34px;color:#a76155;}
+.card p{font-size:18px;line-height:1.6;font-weight:700;}
+.stars{margin:14px;font-size:42px;letter-spacing:8px;}
+.bigBtn{margin:6px;padding:12px 22px;font-size:22px;background:#eeb0ad;border-color:#d28c88;box-shadow:0 5px 0 #d9789a;}
+.bigBtn.disabled{filter:grayscale(1);opacity:.45;pointer-events:none;background:#ddd;border-color:#bbb;box-shadow:0 5px 0 #aaa;color:#777;}
+.cancelBtn{box-shadow:0 5px 0 #9fb5c8;}
+.resetProgress{background:#fff8ef;color:#995e50;border-color:#d6b29b;}
+.hint{font-size:14px;color:#9a7154;}
+.recipe{max-width:440px;margin:10px auto;padding:10px;font-size:14px;text-align:left;background:#fff5e5;border:1px solid #e3c6a3;border-radius:18px;}
+
+/* 關卡選單 */
+.levelGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0;}
+.levelBtn{position:relative;padding:10px 6px;font-size:15px;color:#456342;background:#e8f1df;border:1px solid #d9b68e;border-radius:12px;opacity:1;}
+.levelBtn.done{border-color:#83ad76;}
+.levelBtn:not(.done){background:linear-gradient(#ffffffa8,#ffffffa8),#e8f1df;}
+.levelBtn:disabled{cursor:not-allowed;opacity:1;color:#827e75;box-shadow:none;}
+.levelBtn small,.levelStatus{display:block;}
+.levelBtn small{margin-top:2px;font-size:11px;color:#9a7154;}
+.levelStatus{margin-top:4px;font-size:11px;}
+
+/* 關卡預覽 */
+.previewGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0;text-align:left;}
+.previewBox{padding:10px;background:#fff5e5;border:1px solid #e3c6a3;border-radius:18px;font-weight:800;}
+.previewBox b{color:#8b4a2c;}
+.previewList{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+.previewChip{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;background:#fff;border:2px solid #ffd39b;border-radius:14px;font-size:13px;}
+.previewChip .foodSvg,.previewChip>svg{width:30px;height:30px;}
+.previewOrder{display:inline-flex;align-items:center;padding:3px 5px;background:#fff;border:2px solid #d7c9ff;border-radius:14px;}
+.previewOrder .foodSvg{width:32px;height:32px;}
+.previewActions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px;}
+
+/* 結算統計 */
+.statsWrap{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:210px;margin:12px auto;overflow:auto;text-align:left;}
+.statCard{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;padding:8px;background:#fff5e5;border:1px solid #e3c6a3;border-radius:16px;font-weight:900;}
+.statIcon .foodSvg{width:40px;height:40px;}
+.statName{font-size:14px;color:#8b4a2c;}
+.statNums{grid-column:1 / span 2;display:flex;justify-content:space-between;gap:5px;font-size:13px;}
+.soldNum{color:#2d9a57;} .failNum{color:#e05252;} .burnNum{color:#7a4b2d;}
+
+/* 我的小店（佈景收藏） */
+.decorModal{overflow:auto;}
+.decorModal .card{max-height:calc(100dvh - 24px);overflow:auto;padding:14px;}
+.decorModal .bigBtn{font-size:16px;}
+.decorNote{font-size:12px!important;margin:5px 0;}
+.decorTabs{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:8px 0;}
+.decorTabs button{min-width:0;padding:4px;font-size:11px;box-shadow:none;}
+.decorTabs button:disabled{opacity:.5;}
+.decorChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;}
+.decorChoice{min-width:0;padding:9px;font-size:12px;background:linear-gradient(#fffdf7,#f2e4cf);border:2px solid #dfc09c;border-radius:16px;box-shadow:none;}
+.decorChoice.active{border-color:#6f9b68;background:linear-gradient(180deg,#f4faef,#e3f0dc);box-shadow:0 0 0 2px #b6d2a8 inset,0 4px 10px #668b4b22;}
+.decorChoice svg{display:block;width:100%;height:120px;filter:drop-shadow(0 4px 3px rgba(83,55,34,.18));transition:transform .18s ease,filter .18s ease;}
+.decorChoice:active svg{transform:translateY(1px) scale(.985);}
+.decorChoice.active svg{filter:drop-shadow(0 5px 4px rgba(83,55,34,.24)) saturate(1.08);}
+.decorItemName,.decorItemStatus{display:block;}
+.decorItemStatus{margin-top:4px;font-size:10px;color:#826e59;}
+.decorChoice.active .decorItemStatus{color:#477647;font-weight:bold;}
+.decorPreview{position:relative;width:100%;max-width:360px;margin:0 auto;aspect-ratio:1.45;overflow:hidden;border-radius:12px;background:linear-gradient(#c7e8ef,#e9f4df 72%,#b8d3a0 73%);border-bottom:20px solid var(--wood2,#d5a574);box-shadow:inset 0 0 0 2px #fff9e7,0 4px 12px #70543722;}
+.decorPreview:before{content:'';position:absolute;inset:0 0 auto;height:12px;z-index:1;background:repeating-linear-gradient(90deg,var(--awning,#e9a0a4) 0 20px,#fff2d8 20px 40px);}
+.decorPreview{isolation:isolate;}
+.decorPreview .shopProp{z-index:0;}
+.decorPreview .shopProp.land{z-index:-1;}
+
+/* ==========================================================================
+   2) 行動裝置：手機、平板或窄視窗
+   ========================================================================== */
+@media (max-width:900px),(hover:none) and (pointer:coarse){
+  html,body{width:100%;height:100%;overflow:hidden;}
   body{display:block;}
-  #game{width:100vw !important;min-width:0 !important;max-width:none !important;height:100svh;height:100dvh;box-shadow:none !important;border-radius:0;}
-  .main{grid-template-rows:22% 30% 48%;}
+  #game{width:100vw;min-width:0;max-width:none;height:100svh;height:100dvh;box-shadow:none;border-radius:0;}
 
+  .topbar{height:54px;flex-basis:54px;padding:4px 6px;}
+  .brand{flex-basis:30px;}
+  .bunnyLogo{width:30px;height:30px;}
+  .hud{gap:2px;font-size:11px;}
+  .pill{padding:3px;}
+  .incomePill{font-size:13px;}
+  .incomePill #score{font-size:20px;}
+  .audioControls{gap:2px;padding-bottom:17px;}
+  .audioControls button{width:27px;min-width:27px;min-height:27px;font-size:14px;}
+  #homeToggle{padding:2px;min-width:27px;}
+  .musicVolume label{display:none;}
+
+  .main{grid-template-rows:minmax(112px,1fr) auto auto;}
+  .customers:before{height:16px;}
   .sun{width:24px;height:24px;right:16px;top:8px;box-shadow:0 0 0 5px rgba(255,229,111,.20);}
   .cloud{width:46px;height:16px;left:18px;top:9px;opacity:.62;}
-  .cloud:before{width:21px;height:21px;left:6px;top:-10px}.cloud:after{width:18px;height:18px;left:24px;top:-7px}
+  .cloud:before{width:21px;height:21px;left:6px;top:-10px;}
+  .cloud:after{width:18px;height:18px;left:24px;top:-7px;}
+  #customerRow{left:2px;right:2px;top:18px;bottom:3px;gap:4px;}
+  .customer{max-width:none;}
+  .orderBubble{min-height:40px;padding:3px;}
+  .orderBubble .foodSvg{width:46px;flex:0 1 46px;}
+  .orderBubble.combo .foodSvg{flex:0 0 47%;width:47%;max-width:50px;}
+  .mood-happy .orderBubble{animation:none;}
+  .animal{width:57px;height:49px;min-height:74px;}
+  .animalArt{width:clamp(46px,13vw,68px);max-height:76px;}
+  .patience{width:84%;height:7px;margin:1px auto 0;}
+  .custName{padding:0 2px;}
 
-  /* 1) Preview / result modal must be scrollable on mobile */
-  .modal{position:fixed;inset:0;align-items:flex-start !important;justify-content:center;overflow-y:auto !important;-webkit-overflow-scrolling:touch;padding:8px !important;overscroll-behavior:contain;}
-  .card{width:96vw !important;max-width:96vw !important;max-height:none !important;min-height:auto;overflow:visible !important;margin:0 auto 16px auto;padding:12px !important;border-width:4px;border-radius:20px;}
+  .truck{padding:4px 5px 6px;gap:3px;}
+  .speech{min-height:18px;padding:2px 5px;font-size:11px;}
+  .plates{--plate-size:clamp(43px,9dvh,72px);grid-template-columns:repeat(3,var(--plate-size));grid-template-rows:repeat(2,var(--plate-size));gap:5px;width:auto;max-width:none;}
+  .plate{width:var(--plate-size);height:var(--plate-size);}
+  .plate.selected{transform:scale(1.035);}
+  .plate .small{right:1px;bottom:0;}
+
+  .workshop{padding:5px;gap:5px;min-height:0;}
+  .section{padding:5px;border-radius:10px;}
+  .sectionTitle{font-size:12px;margin-bottom:3px;}
+  .buttons{gap:4px;}
+  button{font-size:16px;min-height:42px;padding:7px 10px;border-radius:16px;}
+  .buttons button{min-height:36px;padding:3px 5px;font-size:12px;border-radius:8px;}
+  .btnIcon .foodSvg{width:23px;height:23px;}
+  #machines{gap:4px;}
+  .machine{padding:3px;}
+  .machineName{font-size:11px;}
+  .machineArt{width:48px;height:35px;}
+  .machine .progress{height:7px;}
+  .machine .takeBtn{min-height:30px;font-size:12px;border-radius:7px;}
+
+  .toast{left:auto;right:8px;top:51px;transform:none;max-width:48vw;line-height:1.25;border-width:2px;border-radius:13px;box-shadow:0 5px 12px rgba(120,80,40,.18);}
+  @keyframes pop{0%{opacity:0}20%{opacity:1}80%{opacity:1}100%{opacity:0}}
+
+  /* 對話框：可捲動，避免在手機上被截掉 */
+  .modal{position:fixed;align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px;}
+  .card,.decorModal .card{width:96vw;max-width:96vw;max-height:none;overflow:visible;margin:0 auto 16px;padding:12px;}
   .card h1{font-size:22px;margin-bottom:6px;}
   .card p{font-size:13px;line-height:1.38;margin:6px 0;}
-  .bigBtn{font-size:16px;min-height:42px;padding:8px 13px;margin:5px;}
-  .levelGrid{grid-template-columns:repeat(2,1fr) !important;gap:7px;}
-  .recipe,.previewBox{font-size:12px;padding:7px;margin:6px auto;border-radius:13px;}
-  .previewGrid{grid-template-columns:1fr !important;gap:7px;}
-  .previewChip{font-size:12px;padding:3px 6px;}
+  .bigBtn,.decorModal .bigBtn{margin:5px;padding:7px 10px;font-size:16px;min-height:42px;}
+  .levelGrid{grid-template-columns:repeat(2,1fr);gap:7px;}
+  .levelBtn{padding:7px 10px;font-size:16px;}
+  .recipe,.previewBox{margin:6px auto;padding:7px;font-size:12px;border-radius:13px;}
+  .previewGrid{grid-template-columns:1fr;gap:7px;}
+  .previewChip{padding:3px 6px;font-size:12px;}
   .previewChip .foodSvg{width:22px;height:22px;}
   .previewOrder .foodSvg{width:24px;height:24px;}
-  .statsWrap{grid-template-columns:1fr !important;max-height:none !important;overflow:visible !important;}
-
-  /* 2) Plates: exactly 2 rows x 3 columns on mobile */
-  .truck{gap:4px;align-items:center;justify-content:center;padding:2px 4px;}
-  .bunnyChef{font-size:34px;width:42px;flex:0 0 42px;}
-  .plates{display:grid !important;grid-template-columns:repeat(3,68px) !important;grid-template-rows:repeat(2,68px) !important;gap:7px !important;max-width:218px !important;width:218px !important;flex:0 0 218px;align-items:center;justify-content:center;margin:0 !important;}
-  .plate{width:68px !important;height:68px !important;border-radius:16px;border-width:2px;box-shadow:0 3px 0 #b8a8ee;}
-  .plate .foodSvg{width:56px;height:56px;}
-  .plate .small{font-size:10px;right:1px;bottom:0;}
-  .plate.selected{outline:3px solid #ff8db3;transform:scale(1.035);}
-
-  /* 3) Customer order bubbles: smaller and spaced to avoid overlap */
-  #customerRow{left:2px !important;right:2px !important;gap:4px !important;justify-content:space-evenly !important;bottom:5px;}
-  .customer{width:24% !important;min-width:0 !important;max-width:none !important;}
-  .animal{font-size:42px !important;}
-  .custName{font-size:10px;padding:0 2px;}
-  .patience{width:84%;height:7px;margin:1px auto 0;}
-  .orderBubble{top:-56px !important;min-width:56px !important;min-height:42px !important;max-width:82px !important;padding:3px !important;border-width:2px;border-radius:12px;gap:1px !important;}
-  .orderBubble:after{bottom:-7px;border-width:7px 5px 0 5px;}
-  .orderBubble .foodSvg{width:30px !important;height:30px !important;}
-  .orderBubble.combo{min-width:62px !important;max-width:88px !important;}
-  .orderBubble.combo .foodSvg{width:24px !important;height:24px !important;}
-
-  /* 4) Bigger workshop controls on mobile, with enough vertical room for 3 machines */
-  .workshop{grid-template-columns:1fr !important;grid-template-rows:auto 1fr !important;padding:8px !important;gap:7px !important;overflow:hidden !important;min-height:0;}
-  .section{padding:7px !important;border-radius:18px;min-height:0;}
-  .sectionTitle{font-size:16px !important;margin-bottom:5px;}
-  .buttons{gap:7px !important;}
-  button{font-size:16px !important;min-height:42px !important;padding:7px 10px !important;border-radius:16px;}
-  .btnIcon .foodSvg{width:30px;height:30px;}
-  #machines{display:flex;flex-direction:column;gap:6px;}
-  .machine{padding:6px !important;margin-bottom:0 !important;min-height:46px;}
-  .machineName{font-size:16px !important;min-width:78px !important;}
-  .progress{height:16px !important;}
-  .takeBtn{font-size:15px !important;min-width:66px !important;min-height:34px !important;}
-
-  /* 5) Toast/hint message: compact, top-right, not covering plates */
-  .toast{left:auto !important;right:8px !important;top:66px !important;transform:none !important;max-width:48vw !important;padding:6px 8px !important;font-size:13px !important;line-height:1.25;border-width:2px;border-radius:13px;text-align:center;box-shadow:0 5px 12px rgba(120,80,40,.18);}
-  @keyframes pop{0%{opacity:0;transform:scale(.85)}20%{opacity:1;transform:scale(1.02)}80%{opacity:1}100%{opacity:0;transform:translateY(-12px) scale(1)}}
+  .statsWrap{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible;}
+  .statNums{flex-wrap:wrap;font-size:11px;}
 }
 
-/* mobile-v4-equipment-fit */
+/* 3) 窄螢幕 */
+@media (max-width:760px){
+  button{border-width:2px;}
+  .stars{font-size:32px;margin:8px;}
+  .moneyPop{font-size:24px;padding:4px 8px;}
+  .statCard{padding:6px;}
+
+  .decorChoice svg{height:90px;}
+}
+
+/* 4) 矮螢幕（橫放手機） */
+@media (max-height:600px) and (max-width:900px){
+  .main{grid-template-rows:minmax(90px,1fr) auto auto;}
+  .customers:before{height:10px;}
+  #customerRow{top:10px;}
+  .orderBubble{min-height:28px;}
+  .orderBubble .foodSvg{width:28px;}
+  .orderBubble.combo .foodSvg{max-width:28px;}
+  .speech{font-size:10px;}
+  .plates{--plate-size:43px;}
+  .machineArt{height:24px;}
+}
+
+/* 5) 減少動態 */
+@media (prefers-reduced-motion:reduce){
+  .customer,.animalArt,.orderBubble{animation:none!important;transition:none!important;}
+  .machine.cook .machineArt,.shopProp svg{animation:none!important;}
+}
 </style>
 </head>
 <body>
@@ -205,12 +359,17 @@
       <div class="pill">⏰ <span id="time">60</span></div>
       <div class="pill incomePill">💰 $<span id="score">0</span>/$<span id="target">100</span></div>
       <div class="pill">🍬 <span id="candies">0</span></div>
-      <button id="soundToggle" class="soundBtn" title="音效開關">🔊</button>
+      <div class="audioControls">
+        <button id="soundToggle" class="soundBtn" title="音效開關" aria-label="音效開關">🔊</button>
+        <button id="musicToggle" class="soundBtn musicBtn" title="背景音樂開關" aria-label="背景音樂開關">🎵</button>
+        <button id="homeToggle" class="soundBtn" title="返回主畫面" aria-label="返回主畫面" hidden>🏠</button>
+        <div class="musicVolume"><label for="musicVolume">音樂音量</label><input id="musicVolume" type="range" min="0" max="100" value="40" aria-label="背景音樂音量"><output id="musicVolumeValue">40%</output></div>
+      </div>
     </div>
   </div>
   <div class="main">
-    <div class="customers"><div class="sun"></div><div class="cloud"></div><div id="customerRow"></div></div>
-    <div class="truck"><div class="speech" id="speech">歡迎光臨！先做吐司吧！</div><div class="bunnyChef">🐰👩‍🍳</div><div class="plates" id="plates"></div></div>
+    <div class="customers"><div class="sun"></div><div class="cloud"></div><div id="shopDecor" aria-hidden="true"></div><div id="customerRow"></div></div>
+    <div class="truck"><div class="speech" id="speech" aria-live="polite">歡迎光臨！先做吐司吧！</div><div class="plates" id="plates"></div></div>
     <div class="workshop">
       <div class="section"><div class="sectionTitle">現成食材／道具</div><div class="buttons" id="ingredients"></div></div>
       <div class="section"><div class="sectionTitle">料理設備</div><div id="machines"></div></div>
@@ -218,6 +377,52 @@
   </div>
 </div>
 <script>
+'use strict';
+
+/* ======================= 小工具 ======================= */
+// 把文字轉成可安全放進 innerHTML 的字串（目前內容都是常數，這是為未來的自訂文字預留的保護）。
+function esc(s){
+  return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+}
+// 遊戲區的點擊在「按下」時就觸發：click 必須按下與放開落在同一個元素，
+// 只要按住期間客人移位或畫面重畫，click 就會落空。鍵盤觸發的 click（detail＝0）照常處理。
+function onPress(el,handler){
+  el.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    e.preventDefault();
+    handler(e);
+  });
+  el.addEventListener('click',e=>{if(e.detail===0)handler(e);});
+}
+// 讓 div 這類元素也能用滑鼠、觸控與鍵盤（Enter／空白鍵）操作。
+function activatable(el,label,handler){
+  el.setAttribute('role','button');
+  el.tabIndex=0;
+  if(label)el.setAttribute('aria-label',label);
+  onPress(el,handler);
+  el.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();handler(e);}
+  });
+}
+// localStorage 包裝：統一使用 rabbitBrunch. 前綴，並自動搬移舊版的鍵名。
+const Store={
+  get(key,legacyKey){
+    try{
+      let v=localStorage.getItem(key);
+      if(v===null&&legacyKey){
+        v=localStorage.getItem(legacyKey);
+        if(v!==null){localStorage.setItem(key,v);localStorage.removeItem(legacyKey);}
+      }
+      return v;
+    }catch(e){return null;}
+  },
+  set(key,value){
+    try{localStorage.setItem(key,value);return true;}catch(e){return false;}
+  }
+};
+const KEY_MUSIC='rabbitBrunch.music', KEY_VOLUME='rabbitBrunch.volume', KEY_DECOR='rabbitBrunch.decor.v1';
+
+/* ======================= 遊戲資料 ======================= */
 const RECIPES={
   toast:{name:'吐司', need:['toast'], price:20},
   cheese_toast:{name:'起司吐司', need:['toast','cheese'], price:35},
@@ -235,50 +440,578 @@ const COMBO_ORDERS=[
   {level:8, items:['egg_toast','coffee','pancake']},
   {level:9, items:['egg_toast','milk','pancake']}
 ];
-const ITEMS={toast:['吐司'], cheese:['起司'], egg:['蛋'], pancake:['鬆餅'], coffee:['咖啡'], milk:['牛奶'], candy:['糖果']};
+const ITEM_NAMES={toast:'吐司', cheese:'起司', egg:'蛋', pancake:'鬆餅', coffee:'咖啡', milk:'牛奶'};
 
-function svgWrap(inner, cls='foodSvg'){
+/* ======================= 圖像（SVG） ======================= */
+/* ======================= 美術資源（v8 精緻版） =======================
+   所有 SVG 共用同一組漸層與濾鏡（ART_DEFS），在頁面載入時注入一次，
+   各圖只需用 url(#g-…) 引用，不必每張圖重複定義、也不會有 id 衝突。 */
+const ART_DEFS=[];
+const lg=(id,stops,dir='v')=>{
+  const xy=dir==='h'?'x1="0" y1="0" x2="1" y2="0"':dir==='d'?'x1="0" y1="0" x2="1" y2="1"':'x1="0" y1="0" x2="0" y2="1"';
+  ART_DEFS.push(`<linearGradient id="${id}" ${xy}>${stops.map(([o,c,a])=>`<stop offset="${o}" stop-color="${c}"${a!=null?` stop-opacity="${a}"`:''}/>`).join('')}</linearGradient>`);
+};
+const rg=(id,stops,cx=.5,cy=.5,r=.5)=>{
+  ART_DEFS.push(`<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([o,c,a])=>`<stop offset="${o}" stop-color="${c}"${a!=null?` stop-opacity="${a}"`:''}/>`).join('')}</radialGradient>`);
+};
+function installArtDefs(){
+  if(document.getElementById('artDefs'))return;
+  document.body.insertAdjacentHTML('afterbegin',
+    `<svg id="artDefs" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><defs>${ART_DEFS.join('')}</defs></svg>`);
+}
+
+// 共用：陰影、腮紅、眼睛、高光
+rg('g-shadow',[[0,'#6b4a35',.3],[1,'#6b4a35',0]]);
+rg('g-blush',[[0,'#ff94a8',.7],[1,'#ff94a8',0]]);
+rg('g-eye',[[0,'#7a5446'],[.6,'#3f2a23'],[1,'#24170f']],.4,.35,.7);
+rg('g-glow',[[0,'#fff3b8',.95],[.45,'#ffe48a',.45],[1,'#ffe48a',0]]);
+lg('g-gold',[[0,'#fff6cf'],[.3,'#f6d77d'],[.7,'#dca44c'],[1,'#a66d2e']]);
+lg('g-chrome',[[0,'#ffffff'],[.45,'#d9dee3'],[.55,'#b7bfc7'],[1,'#eef1f4']]);
+lg('g-wood',[[0,'#f3d8ad'],[.45,'#d9ab74'],[1,'#a26d42']]);
+lg('g-wood-dark',[[0,'#a57650'],[1,'#6e4a30']]);
+lg('g-ceramic',[[0,'#fffefa'],[.55,'#f2e9db'],[1,'#d2c1a8']],'h');
+lg('g-leaf',[[0,'#cfe8a3'],[.5,'#8fbf6e'],[1,'#5a8c4f']]);
+lg('g-shine',[[0,'#ffffff',.65],[1,'#ffffff',0]]);
+
+/* ---------- 客人角色 ---------- */
+lg('g-rab-fur',[[0,'#ffffff'],[.65,'#fbf4ea'],[1,'#eadbc8']]);
+lg('g-rab-in',[[0,'#ffd3da'],[1,'#f4a9b6']]);
+lg('g-bear-fur',[[0,'#dcae84'],[.6,'#c38f64'],[1,'#a7734c']]);
+lg('g-bear-mz',[[0,'#f8e6d2'],[1,'#e8c8a7']]);
+lg('g-cat-fur',[[0,'#ffd49a'],[.55,'#f1ad62'],[1,'#d98a3e']]);
+lg('g-dog-fur',[[0,'#fbebd2'],[.6,'#ecd2aa'],[1,'#d3ae7e']]);
+lg('g-dog-ear',[[0,'#b98a5c'],[1,'#86603d']]);
+lg('g-lucky-fur',[[0,'#ffffff'],[.7,'#fbf6ef'],[1,'#e8ddd0']]);
+lg('g-apron',[[0,'#ffc2cf'],[1,'#ee98ab']]);
+lg('g-scarf',[[0,'#a8d59a'],[1,'#78b16c']]);
+lg('g-bandana',[[0,'#a9cdf0'],[1,'#6f9fd1']]);
+lg('g-collar',[[0,'#f2828f'],[1,'#c95363']]);
+
+const SPECIES={
+  rabbit:{fur:'g-rab-fur',line:'#d8c3ad',lid:'#f6eee3',shine:'#ffffff',belly:null},
+  bear:{fur:'g-bear-fur',line:'#8a5b3a',lid:'#c99a70',shine:'#f0d0ae',belly:'g-bear-mz'},
+  cat:{fur:'g-cat-fur',line:'#b56f2c',lid:'#f2b56c',shine:'#ffe6be',belly:'g-rab-fur'},
+  dog:{fur:'g-dog-fur',line:'#a27a52',lid:'#ecd3ae',shine:'#fff7e9',belly:'g-rab-fur'},
+  lucky:{fur:'g-lucky-fur',line:'#cdbba7',lid:'#f6efe6',shine:'#ffffff',belly:null}
+};
+const HEAD='M16 74C16 52 31 42 50 42C69 42 84 52 84 74C84 92 69 100 50 100C31 100 16 92 16 74Z';
+
+function charEars(kind,s){
+  const st=`stroke="${s.line}" stroke-width="1.6"`;
+  switch(kind){
+    case 'rabbit': return `<g ${st}>
+      <path d="M34 46C26 30 23 12 30 5C37 0 44 10 45 26C46 35 45 42 43 47Z" fill="url(#${s.fur})" transform="rotate(-6 38 40)"/>
+      <path d="M57 47C55 40 55 30 59 18C63 5 72 1 77 8C82 17 74 34 66 48Z" fill="url(#${s.fur})" transform="rotate(8 62 40)"/></g>
+      <path d="M35 42C30 28 29 15 33 11C37 8 40 16 41 27C42 34 41 39 40 43Z" fill="url(#g-rab-in)" transform="rotate(-6 38 40)"/>
+      <path d="M60 43C59 35 60 27 63 19C66 11 71 10 72 14C73 21 68 33 64 43Z" fill="url(#g-rab-in)" transform="rotate(8 62 40)"/>`;
+    case 'bear': return `<g ${st}><circle cx="24" cy="48" r="13" fill="url(#${s.fur})"/><circle cx="76" cy="48" r="13" fill="url(#${s.fur})"/></g>
+      <circle cx="24" cy="49" r="7" fill="#eab995"/><circle cx="76" cy="49" r="7" fill="#eab995"/>`;
+    case 'cat': case 'lucky': return `<g ${st} stroke-linejoin="round">
+      <path d="M19 60L21 31Q22 24 29 28L45 45Z" fill="url(#${s.fur})"/><path d="M81 60L79 31Q78 24 71 28L55 45Z" fill="url(#${s.fur})"/></g>
+      <path d="M24 52L25 34L37 45Z M76 52L75 34L63 45Z" fill="url(#g-rab-in)"/>`;
+    default: return '';
+  }
+}
+function charMarks(kind,s){
+  switch(kind){
+    case 'rabbit': return `<path d="M44 46Q47 52 50 47Q53 52 56 46" fill="none" stroke="#ecdcc9" stroke-width="1.4" stroke-linecap="round"/>`;
+    case 'cat': return `<g stroke="#c97a36" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".75">
+      <path d="M44 47L46 54M50 45V53M56 47L54 54"/><path d="M18 72L24 73M18 78L24 77M82 72L76 73M82 78L76 77"/></g>`;
+    case 'dog': return `<path d="M56 61Q60 55 68 57Q76 61 75 70Q73 77 66 76Q58 74 56 67Z" fill="#d2a56f" opacity=".8"/>`;
+    case 'lucky': return `<path d="M58 46Q68 44 74 52Q70 58 62 55Q57 51 58 46Z" fill="#f2a35a" opacity=".9"/><path d="M27 56Q31 50 38 51Q36 57 30 59Z" fill="#5d4a40" opacity=".85"/>`;
+    default: return '';
+  }
+}
+function charMuzzle(kind){
+  switch(kind){
+    case 'rabbit': return `<ellipse cx="50" cy="80" rx="9.5" ry="7" fill="#fff" opacity=".9"/>
+      <path d="M47 76.5Q50 74.5 53 76.5Q52.5 79.5 50 80.5Q47.5 79.5 47 76.5Z" fill="#f08ea2"/><ellipse cx="49" cy="76.8" rx="1.2" ry=".7" fill="#fff" opacity=".8"/>`;
+    case 'bear': return `<ellipse cx="50" cy="81" rx="13" ry="10" fill="url(#g-bear-mz)" stroke="#c99b74" stroke-width="1"/>
+      <path d="M45 75.5Q50 72.5 55 75.5Q54 79 50 80.5Q46 79 45 75.5Z" fill="#4a2e24"/><ellipse cx="48.6" cy="75.4" rx="1.6" ry=".8" fill="#fff" opacity=".7"/>`;
+    case 'cat': case 'lucky': return `<ellipse cx="45" cy="82" rx="6.5" ry="5" fill="#fffaf2"/><ellipse cx="55" cy="82" rx="6.5" ry="5" fill="#fffaf2"/>
+      <path d="M47.5 77Q50 75.5 52.5 77Q51.8 79.6 50 80.5Q48.2 79.6 47.5 77Z" fill="#ef8f9f"/>
+      <g stroke="${kind==='cat'?'#b56f2c':'#b8a898'}" stroke-width="1" stroke-linecap="round" opacity=".6"><path d="M38 81L26 79M38 84L27 86M62 81L74 79M62 84L73 86"/></g>`;
+    case 'dog': return `<ellipse cx="50" cy="81" rx="12" ry="9" fill="#fffaf2" stroke="#e2cba8" stroke-width="1"/>
+      <path d="M44.5 75Q50 71.5 55.5 75Q54.5 79.5 50 80.5Q45.5 79.5 44.5 75Z" fill="#3c2a22"/><ellipse cx="48" cy="74.8" rx="1.8" ry=".9" fill="#fff" opacity=".75"/>`;
+  }
+  return '';
+}
+function charFace(mood,s){
+  const eye=(x,big)=>`<ellipse cx="${x}" cy="${big?70:71}" rx="${big?5.4:4.8}" ry="${big?6.6:5.8}" fill="url(#g-eye)"/>
+    <circle cx="${x+1.8}" cy="${big?67.2:68.6}" r="${big?2.1:1.6}" fill="#fff"/><circle cx="${x-1.6}" cy="${big?73:73.6}" r="${big?1:.8}" fill="#fff" opacity=".85"/>`;
+  if(mood==='happy') return eye(36,1)+eye(64,1)
+    +`<path d="M30 62.5Q33 60.5 36 61M70 62.5Q67 60.5 64 61" fill="none" stroke="${s.line}" stroke-width="1.3" stroke-linecap="round" opacity=".8"/>`
+    +`<path d="M50 80.5V82.5M50 82.5Q47.5 86 45 83.5M50 82.5Q52.5 86 55 83.5" fill="none" stroke="#9e6658" stroke-width="1.4" stroke-linecap="round"/>`
+    +`<path d="M47.5 84.2Q50 87.5 52.5 84.2" fill="#f08ea2" opacity=".8"/>`;
+  if(mood==='waiting') return eye(36,0)+eye(64,0)
+    +`<path d="M29 64L38 60.5M71 64L62 60.5" fill="none" stroke="#7a5446" stroke-width="1.6" stroke-linecap="round"/>`
+    +`<path d="M45 85Q47.5 83 50 85Q52.5 87 55 85" fill="none" stroke="#9e6658" stroke-width="1.5" stroke-linecap="round"/>`
+;
+  // upset
+  return `<path d="M31 66L38.5 70.5L31 75M69 66L61.5 70.5L69 75" fill="none" stroke="#3f2a23" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+    +`<path d="M28 60L39 64M72 60L61 64" fill="none" stroke="#5a3a2e" stroke-width="2" stroke-linecap="round"/>`
+    +`<path d="M44 87.5Q50 82 56 87.5" fill="none" stroke="#9e6658" stroke-width="1.6" stroke-linecap="round"/>`
+;
+}
+// 心情符號（汗滴、生氣記號）畫在最上層，避免被耳朵擋住。
+function charMoodMark(mood){
+  if(mood==='waiting')return `<path d="M83 55Q86 61 83 63.5Q80 61 83 55Z" fill="#9fd3f0" stroke="#6eaed6" stroke-width=".8"/><circle cx="82.2" cy="61" r=".9" fill="#fff"/>`;
+  if(mood==='upset')return `<g transform="translate(80 46)" fill="none" stroke="#e8505f" stroke-width="2" stroke-linecap="round"><path d="M-5 -2Q-2 -2 -2 -5M5 -2Q2 -2 2 -5M-5 2Q-2 2 -2 5M5 2Q2 2 2 5"/></g>`;
+  return '';
+}
+function charClothes(kind,s){
+  switch(kind){
+    case 'rabbit': return `<path d="M37 104Q50 99 63 104L62 127Q50 132 38 127Z" fill="url(#g-apron)" stroke="#d47f94" stroke-width="1.2"/>
+      <path d="M37 104Q50 99 63 104" fill="none" stroke="#fff" stroke-width="1.4" opacity=".6"/>
+      <rect x="44" y="113" width="12" height="9" rx="3" fill="#ffe3ea" stroke="#d47f94" stroke-width="1"/>
+      <path d="M50 114.5c-2-2-4 0-2.5 2l2.5 2.5 2.5-2.5c1.5-2-.5-4-2.5-2Z" fill="#e8607e"/>`;
+    case 'bear': return `<ellipse cx="50" cy="118" rx="14" ry="12" fill="url(#g-bear-mz)" opacity=".95"/>
+      <path d="M32 99Q50 108 68 99L69 105Q50 114 31 105Z" fill="url(#g-scarf)" stroke="#5f9455" stroke-width="1.2"/>
+      <path d="M58 106L64 121L57 119L54 108Z" fill="url(#g-scarf)" stroke="#5f9455" stroke-width="1.2"/>
+      <path d="M38 103.5h3M46 105.5h3M54 105h3M62 102.5h3" stroke="#e9f6df" stroke-width="1.4" stroke-linecap="round"/>`;
+    case 'cat': return `<ellipse cx="50" cy="118" rx="12" ry="11" fill="url(#g-rab-fur)" opacity=".95"/>
+      <path d="M34 100Q50 107 66 100L66 104Q50 111 34 104Z" fill="url(#g-collar)" stroke="#a84252" stroke-width="1"/>
+      <circle cx="50" cy="109" r="4.2" fill="url(#g-gold)" stroke="#a8772f" stroke-width="1"/><path d="M47.5 110H52.5" stroke="#8d5f22" stroke-width="1"/><circle cx="48.8" cy="107.6" r="1" fill="#fff"/>`;
+    case 'dog': return `<ellipse cx="50" cy="120" rx="12" ry="10" fill="url(#g-rab-fur)" opacity=".9"/>
+      <path d="M33 100Q50 107 67 100L60 112Q50 121 40 112Z" fill="url(#g-bandana)" stroke="#5b87b5" stroke-width="1.2"/>
+      <g fill="#fff" opacity=".8"><circle cx="43" cy="106" r="1.3"/><circle cx="50" cy="112" r="1.3"/><circle cx="57" cy="106" r="1.3"/></g>`;
+    case 'lucky': return `<ellipse cx="50" cy="119" rx="12" ry="10" fill="#fffdf9"/>
+      <path d="M34 100Q50 107 66 100L66 104Q50 111 34 104Z" fill="url(#g-collar)" stroke="#a84252" stroke-width="1"/>
+      <circle cx="50" cy="109" r="4.2" fill="url(#g-gold)" stroke="#a8772f" stroke-width="1"/>
+      <ellipse cx="50" cy="122" rx="9" ry="7" fill="url(#g-gold)" stroke="#a8772f" stroke-width="1.2"/><text x="50" y="125" text-anchor="middle" font-size="7" font-weight="bold" fill="#8d5f22">福</text>`;
+  }
+  return '';
+}
+// 角色主體（不含外層 <svg>），可嵌進其他圖（例如店內玩偶）。
+function characterBody(kind,mood='happy',chef=false){
+  const s=SPECIES[kind]||SPECIES.rabbit;
+  const fur=`fill="url(#${s.fur})" stroke="${s.line}"`;
+  const tail=kind==='cat'?`<path d="M68 126Q88 126 87 108Q86 98 92 93" fill="none" stroke="${s.line}" stroke-width="8" stroke-linecap="round"/><path d="M68 126Q88 126 87 108Q86 98 92 93" fill="none" stroke="#eca45a" stroke-width="5" stroke-linecap="round"/>`
+    :kind==='dog'?`<path d="M68 124Q82 122 84 110" fill="none" stroke="${s.line}" stroke-width="7" stroke-linecap="round"/><path d="M68 124Q82 122 84 110" fill="none" stroke="#e6c79c" stroke-width="4.4" stroke-linecap="round"/>`:'';
+  const raisedPaw=kind==='lucky'
+    ?`<path d="M70 108Q80 100 80 88" fill="none" stroke="${s.line}" stroke-width="11" stroke-linecap="round"/><path d="M70 108Q80 100 80 88" fill="none" stroke="#fbf6ef" stroke-width="8.4" stroke-linecap="round"/><ellipse cx="80.5" cy="86" rx="6" ry="6.5" ${fur} stroke-width="1.4"/><ellipse cx="80.5" cy="87.5" rx="2.4" ry="2" fill="#f4b1bd"/>`
+    :`<ellipse cx="71" cy="117" rx="6.5" ry="8" ${fur} stroke-width="1.5"/>`;
+  return `<ellipse cx="50" cy="136" rx="31" ry="5" fill="url(#g-shadow)"/>
+  ${tail}${kind==='dog'?'':charEars(kind,s)}
+  ${kind==='rabbit'?`<g transform="translate(70 30) rotate(18)"><path d="M0 0C-9 -8 -14 -2 -12 4C-10 9 -4 6 0 0C4 6 10 9 12 4C14 -2 9 -8 0 0Z" fill="#f28ca3" stroke="#d06a83" stroke-width="1.2"/><circle r="2.8" fill="#ffd1db" stroke="#d06a83" stroke-width="1"/></g>`:''}
+  <path d="M29 111Q29 94 50 93Q71 94 71 111L74 126Q66 135 50 135Q34 135 26 126Z" ${fur} stroke-width="1.6"/>
+  ${charClothes(kind,s)}
+  <ellipse cx="29" cy="117" rx="6.5" ry="8" ${fur} stroke-width="1.5"/>${raisedPaw}
+  <ellipse cx="40.5" cy="133" rx="8.5" ry="4.8" ${fur} stroke-width="1.4"/><ellipse cx="59.5" cy="133" rx="8.5" ry="4.8" ${fur} stroke-width="1.4"/>
+  ${kind==='cat'||kind==='bear'||kind==='lucky'?'<g fill="#f4b1bd" opacity=".8"><ellipse cx="40.5" cy="134" rx="3" ry="1.8"/><ellipse cx="59.5" cy="134" rx="3" ry="1.8"/></g>':''}
+  <path d="${HEAD}" ${fur} stroke-width="1.8"/>
+  <path d="M24 60Q30 49 42 46" fill="none" stroke="${s.shine}" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+  ${charMarks(kind,s)}
+  <ellipse cx="28" cy="80" rx="9" ry="6" fill="url(#g-blush)" opacity="${mood==='upset'?1:.85}"/><ellipse cx="72" cy="80" rx="9" ry="6" fill="url(#g-blush)" opacity="${mood==='upset'?1:.85}"/>
+  ${charMuzzle(kind)}${charFace(mood,s)}
+  ${kind==='dog'?`<g stroke="${s.line}" stroke-width="1.6"><path d="M25 50Q10 47 8 66Q7 83 18 85Q27 85 29 70Z" fill="url(#g-dog-ear)"/><path d="M75 50Q90 47 92 66Q93 83 82 85Q73 85 71 70Z" fill="url(#g-dog-ear)"/></g>
+    <path d="M14 60Q12 70 15 78" fill="none" stroke="#d4a675" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>`:''}
+  ${chef?`<g stroke="#cdbba4" stroke-width="1.6"><path d="M31 47Q23 37 31 30Q33 20 44 23Q51 13 60 21Q71 19 70 31Q77 39 69 47Z" fill="#fffefb"/><path d="M33 41Q50 36 67 41L67 48Q50 44 33 48Z" fill="#f4ede3"/></g><path d="M38 28Q42 24 47 26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`:''}${charMoodMark(mood)}`;
+}
+const ICON_KIND={'🐰':'rabbit','🐻':'bear','🐱':'cat','🐶':'dog'};
+// 與舊版相同的介面：mood 1＝開心、0.35＝等待、0＝生氣。
+function animalArt(icon,mood=1,chef=false){
+  const kind=ICON_KIND[icon]||'rabbit';
+  const m=mood<.2?'upset':mood<.5?'waiting':'happy';
+  return `<svg class="animalArt" viewBox="0 0 100 142" aria-hidden="true">${characterBody(kind,m,chef)}</svg>`;
+}
+
+/* ---------- 餐點 ---------- */
+rg('g-plate',[[0,'#ffffff'],[.7,'#f7f1e8'],[1,'#e6dccd']],.5,.4,.6);
+lg('g-crust',[[0,'#cd8f50'],[1,'#94592d']]);
+rg('g-crumb',[[0,'#f9e2bd'],[.65,'#ecc48c'],[1,'#d69a58']],.5,.45,.65);
+lg('g-cheese',[[0,'#ffe45c'],[.5,'#ffc414'],[1,'#f29a00']]);
+rg('g-yolk',[[0,'#ffe7a0'],[.35,'#ffbe2e'],[1,'#ee8f16']],.38,.32,.75);
+rg('g-eggw',[[0,'#ffffff'],[.8,'#fbf6ec'],[1,'#eadfcb']],.45,.4,.7);
+lg('g-cake',[[0,'#eaa65a'],[.5,'#d68437'],[1,'#b96a28']]);
+rg('g-cake-top',[[0,'#ffd99c'],[.7,'#f2b866'],[1,'#df9645']],.45,.4,.7);
+lg('g-syrup',[[0,'#c2722a',.95],[1,'#8f4a16',.95]]);
+lg('g-butter',[[0,'#fff8d4'],[1,'#f4d878']]);
+lg('g-cup',[[0,'#e9dccb'],[.35,'#fffdf8'],[.7,'#f8f0e4'],[1,'#dccab3']],'h');
+rg('g-coffee',[[0,'#b07a4f'],[.75,'#7a4b2c'],[1,'#5b341d']]);
+lg('g-saucer',[[0,'#fffdf8'],[1,'#e2d4c1']]);
+lg('g-glass',[[0,'#e6f2f6'],[.3,'#ffffff'],[.75,'#f7fbfc'],[1,'#d5e6ec']],'h');
+lg('g-candy',[[0,'#ffb8cb'],[.55,'#f28aa8'],[1,'#d8638a']]);
+lg('g-candy-end',[[0,'#ffe9ef'],[1,'#f7bfd0']]);
+
+const FOOD={
+  plate:`<ellipse cx="50" cy="84" rx="46" ry="10" fill="url(#g-shadow)"/>
+    <ellipse cx="50" cy="77" rx="44" ry="14" fill="url(#g-plate)" stroke="#d6cab9" stroke-width="1.4"/>
+    <ellipse cx="50" cy="75.5" rx="33" ry="9" fill="#f3ece1" stroke="#e6dccf" stroke-width="1"/>
+    <path d="M14 73Q20 66 34 64" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`,
+  toast:`<path d="M24 73V41Q12 27 23 17Q33 9 50 11Q67 9 77 17Q88 27 76 41V73Q50 83 24 73Z" fill="url(#g-crust)" stroke="#7a4524" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M30 69V40Q22 29 31 22Q39 16 50 17Q62 16 69 22Q78 29 70 40V69Q50 76 30 69Z" fill="url(#g-crumb)"/>
+    <path d="M33 26Q42 19 52 20" fill="none" stroke="#fff6df" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>
+    <g fill="#d9a35e" opacity=".55"><circle cx="40" cy="45" r="1.1"/><circle cx="58" cy="38" r="1"/><circle cx="62" cy="60" r="1.2"/><circle cx="44" cy="63" r=".9"/><circle cx="52" cy="52" r=".8"/></g>`,
+  // 起司吐司：一大片鮮黃起司蓋滿吐司、四角垂過吐司邊，並有一道滴到盤子上，小尺寸也能一眼辨認。
+  meltCheese:`<path d="M21 25Q50 17 79 25L81 40Q84 47 79 49L77 58Q76 64 71 62L65 61Q62 73 58 82Q55 88 51.5 81L50 67Q45 63 40 67Q35 72 32 65L29 58Q22 56 20 49Q16 43 20 39Z" fill="url(#g-cheese)" stroke="#c97c00" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M58 82Q55 88 51.5 81L51 76Q54 80 57 76Z" fill="#ffb300"/>
+    <path d="M27 28Q47 22 70 27" fill="none" stroke="#fff3a8" stroke-width="3" stroke-linecap="round"/>
+    <path d="M24 44Q26 50 30 52" fill="none" stroke="#fff3a8" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+    <g fill="#e28d00" opacity=".75"><ellipse cx="38" cy="38" rx="4" ry="3"/><ellipse cx="62" cy="42" rx="3.2" ry="2.4"/><circle cx="50" cy="52" r="2.4"/><circle cx="68" cy="31" r="1.8"/></g>`,
+  egg:`<path d="M28 42Q27 27 41 27Q50 21 60 27Q74 26 74 40Q79 50 71 58Q68 68 56 66Q46 72 37 64Q25 62 27 51Q23 46 28 42Z" fill="url(#g-eggw)" stroke="#e3d3ba" stroke-width="1.2"/>
+    <path d="M33 36Q37 30 45 30" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+    <ellipse cx="51" cy="50" rx="13" ry="12" fill="#e9a43a" opacity=".25"/>
+    <circle cx="50" cy="47" r="12" fill="url(#g-yolk)" stroke="#de8a1c" stroke-width="1"/>
+    <ellipse cx="45.5" cy="42" rx="4.2" ry="2.6" fill="#fff8dc" opacity=".9" transform="rotate(-20 45.5 42)"/>
+    <g fill="#5e4a3c"><circle cx="35" cy="54" r=".7"/><circle cx="66" cy="45" r=".6"/><circle cx="62" cy="59" r=".7"/></g>`,
+  cheeseWedge:`<path d="M22 60L58 40L82 55L82 67L22 72Z" fill="#f4b733" stroke="#d1901c" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M22 60L58 40L82 55Z" fill="url(#g-cheese)" stroke="#d1901c" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M30 58L57 44" stroke="#fff6c4" stroke-width="2.4" stroke-linecap="round"/>
+    <g fill="#e09a22"><ellipse cx="36" cy="66" rx="3.4" ry="2.4"/><ellipse cx="55" cy="64" rx="2.6" ry="2"/><ellipse cx="71" cy="63" rx="3" ry="2.2"/><ellipse cx="62" cy="52" rx="2.4" ry="1.4" opacity=".7"/></g>`,
+  pancake:(()=>{
+    const layer=cy=>`<path d="M20 ${cy}Q20 ${cy+8} 50 ${cy+9}Q80 ${cy+8} 80 ${cy}V${cy-5}H20Z" fill="url(#g-cake)" stroke="#a3622b" stroke-width="1.2"/>
+      <path d="M22 ${cy-1}Q50 ${cy+6} 78 ${cy-1}" fill="none" stroke="#f9d9a0" stroke-width="1.2" opacity=".8"/>`;
+    return layer(68)+layer(59)+layer(50)+`<ellipse cx="50" cy="44" rx="30" ry="9" fill="url(#g-cake-top)" stroke="#a3622b" stroke-width="1.2"/>
+    <path d="M30 43Q38 38 50 38Q55 38 58 40Q66 41 68 46Q66 50 62 49L61 57Q60 61 58 57L57 50Q48 52 40 50L38 62Q37 66 35 62L34 49Q28 48 30 43Z" fill="url(#g-syrup)"/>
+    <path d="M38 42Q46 39 54 40" fill="none" stroke="#f3b779" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>
+    <path d="M42 34L56 33L58 41L44 42Z" fill="url(#g-butter)" stroke="#d9b14d" stroke-width="1"/><path d="M44 35L55 34.5" stroke="#fff" stroke-width="1.2" opacity=".8"/>
+    <circle cx="67" cy="40" r="3.4" fill="#d9475f" stroke="#a7304a" stroke-width=".8"/><circle cx="66" cy="39" r=".9" fill="#fff" opacity=".7"/>
+    <circle cx="72" cy="43" r="3" fill="#5b5ca8" stroke="#3e3f7d" stroke-width=".8"/><circle cx="71.2" cy="42.2" r=".8" fill="#fff" opacity=".6"/>
+    <path d="M63 36Q66 31 70 33Q67 35 63 36Z" fill="#7fb06b"/>`;
+  })(),
+  coffee:`<ellipse cx="50" cy="88" rx="40" ry="7" fill="url(#g-shadow)"/>
+    <ellipse cx="50" cy="83" rx="38" ry="9" fill="url(#g-saucer)" stroke="#cdbba3" stroke-width="1.3"/><ellipse cx="50" cy="81" rx="22" ry="4.5" fill="#efe4d4"/>
+    <path d="M71 48Q86 47 85 59Q84 70 68 70" fill="none" stroke="#d6c4ab" stroke-width="7" stroke-linecap="round"/>
+    <path d="M71 48Q86 47 85 59Q84 70 68 70" fill="none" stroke="#fffaf2" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M22 42H76L72 72Q70 82 49 82Q28 82 26 72Z" fill="url(#g-cup)" stroke="#c2ad92" stroke-width="1.5"/>
+    <path d="M29 50Q30 70 34 76" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
+    <path d="M27 63Q49 68 73 63" fill="none" stroke="#e8a0ad" stroke-width="3"/>
+    <ellipse cx="49" cy="42" rx="27" ry="7.5" fill="#f9f2e6" stroke="#c2ad92" stroke-width="1.5"/>
+    <ellipse cx="49" cy="42.5" rx="23" ry="5.6" fill="url(#g-coffee)"/>
+    <path d="M49 46C42 42 42.5 38.6 46 38.8C47.6 38.9 48.6 40 49 41C49.4 40 50.4 38.9 52 38.8C55.5 38.6 56 42 49 46Z" fill="#f6e3c6"/>
+    <g fill="none" stroke="#dcc5aa" stroke-width="2.2" stroke-linecap="round" opacity=".75"><path d="M40 32Q35 25 40 19Q44 14 40 8"/><path d="M53 31Q48 24 53 18Q57 13 53 7"/></g>`,
+  milk:`<ellipse cx="50" cy="90" rx="26" ry="5" fill="url(#g-shadow)"/>
+    <path d="M38 12H62V22Q64 28 70 34Q75 40 75 50V80Q75 89 64 89H36Q25 89 25 80V50Q25 40 30 34Q36 28 38 22Z" fill="url(#g-glass)" stroke="#9fb9c6" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M27 50Q27 42 31 37H69Q73 42 73 50V80Q73 87 64 87H36Q27 87 27 80Z" fill="#fffef9"/>
+    <path d="M31 37Q50 41 69 37" fill="none" stroke="#e8f1f4" stroke-width="2"/>
+    <rect x="36" y="6" width="28" height="10" rx="3" fill="#7fb5d6" stroke="#5a92b6" stroke-width="1.2"/>
+    <path d="M38 9.5H62" stroke="#d6ecf8" stroke-width="1.6"/>
+    <rect x="30" y="52" width="40" height="24" rx="6" fill="#e2f1f8" stroke="#9fc4d6" stroke-width="1.2"/>
+    <path d="M50 70C42 65 42.5 59.5 46.5 59.6C48.3 59.7 49.5 61 50 62.2C50.5 61 51.7 59.7 53.5 59.6C57.5 59.5 58 65 50 70Z" fill="#8bbad3"/>
+    <path d="M31 44Q30 62 32 80" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>`,
+  candy:`<ellipse cx="50" cy="80" rx="34" ry="6" fill="url(#g-shadow)"/>
+    <path d="M33 48L12 34Q8 46 12 52Q8 58 12 70L33 57Z" fill="url(#g-candy-end)" stroke="#d98aa3" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M67 48L88 34Q92 46 88 52Q92 58 88 70L67 57Z" fill="url(#g-candy-end)" stroke="#d98aa3" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M14 40L28 49M14 64L28 55M86 40L72 49M86 64L72 55" stroke="#f3b4c7" stroke-width="1.2"/>
+    <ellipse cx="50" cy="52" rx="20" ry="17" fill="url(#g-candy)" stroke="#c85b80" stroke-width="1.5"/>
+    <path d="M36 40Q46 52 38 66M50 35Q58 52 50 69M63 39Q70 52 62 65" fill="none" stroke="#fff4f7" stroke-width="3.2" stroke-linecap="round" opacity=".85"/>
+    <ellipse cx="42" cy="42" rx="6" ry="3" fill="#fff" opacity=".6" transform="rotate(-25 42 42)"/>`
+};
+function svgWrap(inner,cls='foodSvg'){
   return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;
 }
-function dishSvg(items=[], cls='foodSvg'){
-  const list=items.slice();
-  const has=x=>list.includes(x);
-  // 單品飲料／糖果：不畫盤子，避免訂單看起來太擠。
-  if(has('coffee') && list.length===1) return svgWrap(`<ellipse cx="50" cy="78" rx="30" ry="6" fill="#d8c5b2" opacity=".45"/><path d="M28 38h42v27c0 12-9 19-21 19s-21-7-21-19z" fill="#fff8ed" stroke="#8b5a3c" stroke-width="5"/><path d="M69 46h9c8 0 8 17-1 17h-8" fill="none" stroke="#8b5a3c" stroke-width="5" stroke-linecap="round"/><path d="M35 42h28v15H35z" fill="#8a5a36" opacity=".9"/><path d="M40 25c-8-8 7-11 0-20M54 25c-8-8 7-11 0-20" fill="none" stroke="#c99b6a" stroke-width="4" stroke-linecap="round"/>`, cls);
-  if(has('milk') && list.length===1) return svgWrap(`<ellipse cx="50" cy="82" rx="25" ry="5" fill="#c7d9e8" opacity=".45"/><path d="M35 25h30l-5 58H40z" fill="#ffffff" stroke="#5e8eb0" stroke-width="5" stroke-linejoin="round"/><path d="M39 44h22l-3 34H42z" fill="#e9f7ff"/><path d="M39 20h22" stroke="#5e8eb0" stroke-width="6" stroke-linecap="round"/>`, cls);
-  if(has('candy') && list.length===1) return svgWrap(`<path d="M16 44l18-12v36L16 56zM84 44L66 32v36l18-12z" fill="#ffd36e" stroke="#8b5a3c" stroke-width="4" stroke-linejoin="round"/><rect x="32" y="31" width="36" height="38" rx="13" fill="#ff8db3" stroke="#8b5a3c" stroke-width="4"/><path d="M42 35c7 7 9 23 0 30M57 35c7 7 9 23 0 30" stroke="#fff7d6" stroke-width="5" stroke-linecap="round"/>`, cls);
-
-  let out=`<ellipse cx="50" cy="78" rx="40" ry="13" fill="#efe7ff" stroke="#b9a9ee" stroke-width="5"/><ellipse cx="50" cy="76" rx="27" ry="7" fill="#ffffff" opacity=".85"/>`;
-  if(has('pancake')){
-    out+=`<ellipse cx="50" cy="63" rx="30" ry="10" fill="#d9953f" stroke="#8b5a3c" stroke-width="3"/><ellipse cx="50" cy="56" rx="29" ry="10" fill="#f0b866" stroke="#8b5a3c" stroke-width="3"/><ellipse cx="50" cy="49" rx="27" ry="10" fill="#ffd080" stroke="#8b5a3c" stroke-width="3"/><rect x="43" y="38" width="16" height="10" rx="2" fill="#fff1a6" stroke="#c19131" stroke-width="2"/>`;
-  }
+function dishSvg(items=[],cls='foodSvg'){
+  const has=x=>items.includes(x);
+  if(items.length===1&&has('coffee'))return svgWrap(FOOD.coffee,cls);
+  if(items.length===1&&has('milk'))return svgWrap(FOOD.milk,cls);
+  if(items.length===1&&has('candy'))return svgWrap(FOOD.candy,cls);
+  let out=FOOD.plate;
+  if(has('pancake'))out+=FOOD.pancake;
   if(has('toast')){
-    if(has('cheese')){
-      // 起司吐司：去掉原本的粗棕框與中間長方形，改用大片黃色起司，讓它和純吐司一眼區分。
-      out+=`<path d="M28 70V43c0-15 10-25 22-25s22 10 22 25v27z" fill="#ffd28a" stroke="#e7a51f" stroke-width="2.5" stroke-linejoin="round"/>`;
-      out+=`<path d="M31 42h38v27H31z" fill="#ffd94d" stroke="#c28a1a" stroke-width="3"/><path d="M31 64c7-5 10 4 16 0s10-5 22 1v4H31z" fill="#ffc83d"/><circle cx="42" cy="53" r="4" fill="#fff09a"/><circle cx="58" cy="59" r="3" fill="#fff09a"/>`;
-    } else if(has('egg')){
-      // 蛋吐司：去掉粗框，保留大顆蛋圖案，用橘色細框和起司吐司區分。
-      out+=`<path d="M28 70V43c0-15 10-25 22-25s22 10 22 25v27z" fill="#ffe0a3" stroke="#ffa24d" stroke-width="2.5" stroke-linejoin="round"/>`;
-    } else {
-      // 純吐司：保留粗外框和中間麵包心，維持原本辨識感。
-      out+=`<path d="M27 70V42c0-16 10-26 23-26s23 10 23 26v28z" fill="#f7b35f" stroke="#8b5a3c" stroke-width="5" stroke-linejoin="round"/><path d="M35 66V43c0-10 6-17 15-17s15 7 15 17v23z" fill="#ffe0a3" opacity=".9"/>`;
-    }
+    out+=FOOD.toast;
+    if(has('cheese'))out+=FOOD.meltCheese;
   }
-  if(has('egg')){
-    out+=`<path d="M38 43c7-12 28-7 28 8 11 4 5 20-8 17-8 8-25 0-20-11-10-4-9-11 0-14z" fill="#fffaf0" stroke="#8b5a3c" stroke-width="3"/><circle cx="52" cy="55" r="9" fill="#ffc83d" stroke="#c7791f" stroke-width="3"/>`;
-  }
-  if(has('cheese') && !has('toast')){
-    out+=`<path d="M31 47h38v25H31z" fill="#ffd94d" stroke="#c28a1a" stroke-width="4"/><circle cx="43" cy="58" r="4" fill="#fff09a"/><circle cx="59" cy="65" r="3" fill="#fff09a"/>`;
-  }
-  return svgWrap(out, cls);
+  if(has('egg'))out+=has('toast')?FOOD.egg:`<g transform="translate(0 10)">${FOOD.egg}</g>`;
+  if(has('cheese')&&!has('toast'))out+=FOOD.cheeseWedge;
+  return svgWrap(out,cls);
 }
-function btnLabel(item, text){return `<span class="btnIcon">${dishSvg([item])}<span>${text}</span></span>`;}
+function btnLabel(item,text){
+  const icon=document.createElement('span');icon.className='btnIcon';
+  icon.innerHTML=dishSvg([item]); // 可信的內部 SVG
+  const label=document.createElement('span');label.textContent=text;
+  icon.appendChild(label);return icon;
+}
+
+/* ---------- 料理設備（viewBox 120×75） ---------- */
+lg('g-toaster',[[0,'#ffd0d8'],[.5,'#f0a2b1'],[1,'#d07f91']]);
+lg('g-mint',[[0,'#d3efe5'],[.5,'#a8d8c8'],[1,'#7fb7a5']]);
+lg('g-cream',[[0,'#fff2d6'],[.5,'#f3dbb0'],[1,'#d9b47e']]);
+rg('g-pan',[[0,'#857a74'],[.7,'#5a504b'],[1,'#3d3531']],.5,.4,.6);
+rg('g-heat',[[0,'#ffd27a'],[.6,'#ff9c4a'],[1,'#ff9c4a',0]]);
+
+const MACHINE_SMOKE=`<g fill="#8f8782" opacity=".55"><circle cx="46" cy="14" r="6"/><circle cx="55" cy="9" r="7.5"/><circle cx="66" cy="13" r="5.5"/><circle cx="75" cy="7" r="4.5"/></g>
+  <g fill="#b8b0aa" opacity=".45"><circle cx="51" cy="5" r="4"/><circle cx="62" cy="3" r="3"/></g>`;
+function machineLight(x,y,status){
+  const c={ready:'#6fc070',burn:'#8f5d45',cook:'#f3b93d'}[status]||'#d6c6b2';
+  return `${status!=='idle'?`<circle cx="${x}" cy="${y}" r="7" fill="${c}" opacity=".25"/>`:''}
+    <circle cx="${x}" cy="${y}" r="4.2" fill="${c}" stroke="#fff" stroke-width="1.4"/><circle cx="${x-1.3}" cy="${y-1.3}" r="1.2" fill="#fff" opacity=".8"/>`;
+}
+function machineArt(key,status){
+  let s='';
+  if(key==='toast'){
+    const slice=(x,dark)=>`<g transform="translate(${x} 0)"><path d="M0 34V20Q-5 14 1 9Q8 5 14 8Q20 5 27 9Q33 14 28 20V34Z" fill="${dark?'#4d3426':'url(#g-crust)'}" stroke="${dark?'#2f2019':'#7a4524'}" stroke-width="1.3"/>
+      <path d="M4 34V20Q0 15 5 12Q10 9 14 11Q18 9 23 12Q28 15 24 20V34Z" fill="${dark?'#6a4a37':'url(#g-crumb)'}"/></g>`;
+    s+=`<ellipse cx="60" cy="71" rx="44" ry="4" fill="url(#g-shadow)"/>`;
+    if(status==='ready'||status==='burn')s+=slice(33,status==='burn')+slice(61,status==='burn');
+    s+=`<rect x="20" y="28" width="80" height="40" rx="15" fill="url(#g-toaster)" stroke="#b56d80" stroke-width="1.8"/>
+      <rect x="20" y="57" width="80" height="11" rx="5" fill="url(#g-chrome)" stroke="#9aa3ab" stroke-width="1"/>
+      <rect x="32" y="29" width="26" height="6" rx="3" fill="${status==='cook'?'url(#g-heat)':'#5d3c44'}"/>
+      <rect x="62" y="29" width="26" height="6" rx="3" fill="${status==='cook'?'url(#g-heat)':'#5d3c44'}"/>
+      <path d="M28 38Q30 33 40 33" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>
+      <rect x="100" y="38" width="9" height="5" rx="2.5" fill="url(#g-chrome)" stroke="#9aa3ab" stroke-width="1" transform="translate(0 ${status==='cook'?10:0})"/>
+      <circle cx="38" cy="48" r="5" fill="url(#g-chrome)" stroke="#9aa3ab" stroke-width="1"/><path d="M38 48L41 45" stroke="#7a8188" stroke-width="1.4" stroke-linecap="round"/>
+      ${machineLight(82,48,status)}`;
+    if(status==='cook')s+=`<g fill="none" stroke="#ffb36b" stroke-width="1.8" stroke-linecap="round" opacity=".8"><path d="M40 24Q37 19 40 14M50 24Q47 19 50 14M70 24Q67 19 70 14M80 24Q77 19 80 14"/></g>`;
+  }else if(key==='egg'){
+    const eggW=status==='burn'?'#c99b6a':'url(#g-eggw)';
+    s+=`<ellipse cx="58" cy="71" rx="46" ry="4" fill="url(#g-shadow)"/>
+      <rect x="12" y="50" width="88" height="20" rx="8" fill="url(#g-mint)" stroke="#6da291" stroke-width="1.6"/>
+      <path d="M18 55H94" stroke="#e8f7f1" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+      <circle cx="26" cy="62" r="3.6" fill="url(#g-chrome)" stroke="#8a9a95" stroke-width="1"/>
+      <path d="M84 39L112 24" stroke="#4e423c" stroke-width="7" stroke-linecap="round"/><path d="M98 31.5L112 24" stroke="#b07a4a" stroke-width="7.5" stroke-linecap="round"/>
+      <ellipse cx="52" cy="44" rx="35" ry="13" fill="url(#g-pan)" stroke="#2f2824" stroke-width="1.5"/>
+      <ellipse cx="52" cy="42" rx="29" ry="9" fill="#6f645e"/>
+      <path d="M30 40Q38 35 50 35" fill="none" stroke="#a79c96" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
+      ${machineLight(90,61,status)}`;
+    if(status!=='idle'){
+      const op=status==='cook'?.75:1;
+      s+=`<path d="M33 43Q32 35 42 35Q49 32 57 35Q68 34 70 41Q71 48 60 48Q51 51 42 48Q33 48 33 43Z" fill="${eggW}" opacity="${op}" stroke="${status==='burn'?'#8a5a32':'#e3d3ba'}" stroke-width="1"/>
+        <ellipse cx="51" cy="40.5" rx="7" ry="4.6" fill="${status==='burn'?'#c96f1a':'url(#g-yolk)'}" opacity="${status==='cook'?.85:1}"/>
+        <ellipse cx="49" cy="39" rx="2.4" ry="1.2" fill="#fff" opacity=".7"/>`;
+      if(status==='cook')s+=`<g stroke="#fff3d6" stroke-width="1.4" stroke-linecap="round" opacity=".9"><path d="M27 36L23 32M77 36L81 32M30 48L26 51M74 48L78 51"/></g>`;
+    }
+  }else if(key==='pancake'){
+    s+=`<ellipse cx="60" cy="71" rx="46" ry="4" fill="url(#g-shadow)"/>
+      <rect x="16" y="38" width="88" height="31" rx="10" fill="url(#g-cream)" stroke="#b38550" stroke-width="1.6"/>
+      <path d="M22 45H98" stroke="#fff8e8" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+      <ellipse cx="60" cy="38" rx="40" ry="11" fill="#5f4a3e" stroke="#3d2f27" stroke-width="1.5"/>
+      <ellipse cx="60" cy="37" rx="34" ry="8" fill="#76604f"/>
+      <circle cx="30" cy="56" r="5" fill="url(#g-chrome)" stroke="#9aa3ab" stroke-width="1"/><path d="M30 56L33 53" stroke="#7a8188" stroke-width="1.4" stroke-linecap="round"/>
+      ${machineLight(92,56,status)}`;
+    if(status==='cook')s+=`<ellipse cx="60" cy="36" rx="24" ry="6.5" fill="#f6dfae" stroke="#e1bf7d" stroke-width="1"/>
+      <g fill="#e6c88c"><circle cx="52" cy="35" r="1.2"/><circle cx="63" cy="37" r="1"/><circle cx="68" cy="34" r="1.3"/><circle cx="57" cy="38" r=".9"/></g>`;
+    if(status==='ready')s+=`<ellipse cx="60" cy="36" rx="24" ry="6.5" fill="url(#g-cake-top)" stroke="#a3622b" stroke-width="1"/>
+      <path d="M45 34Q55 31 64 32" fill="none" stroke="#ffe7b8" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M55 30L65 29.5L66 35L56 35.5Z" fill="url(#g-butter)" stroke="#d9b14d" stroke-width=".8"/>`;
+    if(status==='burn')s+=`<ellipse cx="60" cy="36" rx="24" ry="6.5" fill="#5a3420" stroke="#311c10" stroke-width="1"/><path d="M48 35Q56 33 66 34" fill="none" stroke="#7d4c30" stroke-width="1.4"/>`;
+  }
+  if(status==='burn')s+=MACHINE_SMOKE;
+  return `<svg class="machineArt" viewBox="0 0 120 75" aria-hidden="true">${s}</svg>`;
+}
+
+/* ---------- 店面佈景（viewBox 160×112） ---------- */
+lg('g-chalk',[[0,'#3f5f52'],[1,'#2b4339']]);
+lg('g-straw',[[0,'#ff9aa8'],[.55,'#e7607a'],[1,'#c2445e']]);
+lg('g-honey',[[0,'#ffe9a6'],[.5,'#f6c95a'],[1,'#d99a2b']]);
+lg('g-pink-board',[[0,'#fff3f5'],[1,'#f9d6de']]);
+lg('g-sky-sakura',[[0,'#fbe3ea'],[1,'#fff4ee']]);
+lg('g-sky-forest',[[0,'#cdeee8'],[1,'#f2fbe9']]);
+lg('g-sky-rainbow',[[0,'#bfe3fa'],[1,'#f1fbff']]);
+lg('g-petal-pink',[[0,'#ffd6e2'],[1,'#f19ab5']]);
+lg('g-sunpetal',[[0,'#ffe98a'],[1,'#f3b52a']]);
+lg('g-lavender',[[0,'#cdb6ee'],[1,'#8d6cc0']]);
+lg('g-strawcream',[[0,'#ffd8df'],[1,'#e99aaa']]);
+lg('g-mintcounter',[[0,'#d3f0e4'],[1,'#86c3ab']]);
+lg('g-velvet',[[0,'#e7707e'],[1,'#a93d4f']]);
+
+const DECOR_ACCENT_DARK=['#b5576b','#4f8a77','#b98a2f'];
+function decorFrame(inner,{shadow=true,sparkle=true}={}){
+  return `${shadow?'<ellipse cx="80" cy="104" rx="50" ry="6" fill="url(#g-shadow)"/>':''}${inner}
+  ${sparkle?'<g fill="#fffbe6" opacity=".9"><path d="M14 30l1.8 4.5 4.5 1.8-4.5 1.8-1.8 4.5-1.8-4.5-4.5-1.8 4.5-1.8Z"/><path d="M146 50l1.3 3.2 3.2 1.3-3.2 1.3-1.3 3.2-1.3-3.2-3.2-1.3 3.2-1.3Z"/></g>':''}`;
+}
+const sparkleAt=(x,y,r=4)=>`<path d="M${x} ${y-r}L${x+r*.3} ${y-r*.3}L${x+r} ${y}L${x+r*.3} ${y+r*.3}L${x} ${y+r}L${x-r*.3} ${y+r*.3}L${x-r} ${y}L${x-r*.3} ${y-r*.3}Z" fill="#fffbe0"/>`;
+
+const DECOR_ART=[
+ // 0 招牌
+ [
+  ()=>`<path d="M42 4L36 24M118 4L124 24" stroke="#8b6a4f" stroke-width="2.4" stroke-linecap="round"/><circle cx="42" cy="4" r="2.6" fill="url(#g-gold)"/><circle cx="118" cy="4" r="2.6" fill="url(#g-gold)"/>
+   <rect x="12" y="22" width="136" height="72" rx="14" fill="url(#g-wood)" stroke="#7a5133" stroke-width="2.4"/>
+   <g stroke="#9b6c45" stroke-width=".8" opacity=".35" fill="none"><path d="M16 32Q50 29 80 32T144 31M16 84Q50 81 80 84T144 83"/></g>
+   <rect x="21" y="31" width="118" height="54" rx="9" fill="#fff6e6" stroke="#e3c59d" stroke-width="1.6"/>
+   <svg x="22" y="26" width="44" height="62" viewBox="0 0 100 142">${characterBody('rabbit','happy')}</svg>
+   <text x="104" y="54" text-anchor="middle" font-family="Trebuchet MS,Verdana,sans-serif" font-size="15" font-weight="800" fill="#c06a7c" letter-spacing="1">HAPPY</text>
+   <text x="104" y="73" text-anchor="middle" font-family="Trebuchet MS,Verdana,sans-serif" font-size="15" font-weight="800" fill="#8a5a3a" letter-spacing="1">BRUNCH</text>
+   <path d="M80 78H128" stroke="#e7b9a4" stroke-width="1.4" stroke-dasharray="2 3"/>
+   <path d="M18 30Q30 24 48 25" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".55"/>`,
+  ()=>`<path d="M80 22C60 10 30 14 18 34C8 52 22 82 50 96Q66 104 80 106Q94 104 110 96C138 82 152 52 142 34C130 14 100 10 80 22Z" fill="url(#g-straw)" stroke="#a63a52" stroke-width="2.4"/>
+   <path d="M80 26L66 10L74 16L80 4L86 16L94 10Z" fill="url(#g-leaf)" stroke="#4f7d45" stroke-width="1.4" stroke-linejoin="round"/>
+   <path d="M60 22L46 16Q54 26 66 26Z M100 22L114 16Q106 26 94 26Z" fill="url(#g-leaf)" stroke="#4f7d45" stroke-width="1.2"/>
+   <g fill="#ffe6a8">${Array.from({length:18},(_,i)=>`<ellipse cx="${30+(i%6)*20+((i/6|0)%2)*10}" cy="${36+(i/6|0)*24}" rx="1.6" ry="2.6"/>`).join('')}</g>
+   <rect x="22" y="50" width="116" height="26" rx="13" fill="#fff8f2" stroke="#e7a3b1" stroke-width="1.6"/>
+   <text x="80" y="68" text-anchor="middle" font-family="Trebuchet MS,Verdana,sans-serif" font-size="13" font-weight="800" fill="#b4475f" letter-spacing="1">STRAWBERRY</text>
+   <path d="M30 36Q44 22 66 22" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/>`,
+  ()=>`<path d="M40 8H120L150 54L120 100H40L10 54Z" fill="url(#g-honey)" stroke="#a96f22" stroke-width="2.4" stroke-linejoin="round"/>
+   <path d="M46 17H114L138 54L114 91H46L22 54Z" fill="#fff4cc" stroke="#e0ad48" stroke-width="1.6" stroke-linejoin="round"/>
+   <g fill="none" stroke="#f3d68a" stroke-width="1" opacity=".8">${[[40,32],[52,25],[108,32],[120,40],[44,78],[116,76]].map(([x,y])=>`<path d="M${x-5} ${y}L${x-2.5} ${y-4.3}H${x+2.5}L${x+5} ${y}L${x+2.5} ${y+4.3}H${x-2.5}Z"/>`).join('')}</g>
+   <g transform="translate(80 38)"><ellipse cx="-7" cy="-7" rx="8" ry="5" fill="#eaf6ff" stroke="#9cc3da" stroke-width=".8" opacity=".95" transform="rotate(-20 -7 -7)"/><ellipse cx="7" cy="-7" rx="8" ry="5" fill="#eaf6ff" stroke="#9cc3da" stroke-width=".8" opacity=".95" transform="rotate(20 7 -7)"/>
+    <ellipse rx="13" ry="9" fill="#f7c741" stroke="#9c6a1e" stroke-width="1.2"/><path d="M-5 -8.5V8.5M3 -8.5V8.5" stroke="#5b3d24" stroke-width="3.2"/><circle cx="9" cy="-2" r="1.6" fill="#3d2a1c"/><path d="M-13 0L-17 0" stroke="#5b3d24" stroke-width="1.6"/></g>
+   <text x="80" y="72" text-anchor="middle" font-family="Trebuchet MS,Verdana,sans-serif" font-size="14" font-weight="800" fill="#8a5a24" letter-spacing="1">HONEY CAFÉ</text>
+   <path d="M60 100Q62 108 65 100M96 100Q98 110 101 100" fill="#f6c95a" stroke="#c88b26" stroke-width="1"/>
+   <path d="M44 14H96" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".6"/>`
+ ],
+ // 1 遮陽棚
+ [0,1,2].map(v=>()=>{
+   const acc=DECOR_ACCENTS[v], dark=DECOR_ACCENT_DARK[v];
+   return `<rect x="6" y="10" width="148" height="8" rx="4" fill="url(#g-wood-dark)"/>
+   <path d="M10 18H150L156 62H4Z" fill="#fff4de" stroke="${dark}" stroke-width="1.6" stroke-linejoin="round"/>
+   ${Array.from({length:8},(_,i)=>i%2?`<path d="M${10+i*17.5} 18H${27.5+i*17.5}L${4+(i+1)*19} 62H${4+i*19}Z" fill="${acc}"/>`:'').join('')}
+   <path d="M10 18H150L156 62H4Z" fill="url(#g-shine)" opacity=".45"/>
+   <path d="M4 62${Array.from({length:8},(_,i)=>`Q${4+i*19+9.5} 80 ${4+(i+1)*19} 62`).join('')}Z" fill="${acc}" stroke="${dark}" stroke-width="1.4" stroke-linejoin="round"/>
+   ${Array.from({length:8},(_,i)=>i%2?'':`<path d="M${4+i*19} 62Q${4+i*19+9.5} 80 ${4+(i+1)*19} 62Z" fill="#fff4de"/>`).join('')}
+   <path d="M4 62H156" stroke="${dark}" stroke-width="1.4"/>
+   <path d="M8 66H152" stroke="#fff" stroke-width="1" stroke-dasharray="2 3" opacity=".7"/>
+   <path d="M12 74L12 104M148 74L148 104" stroke="url(#g-wood-dark)" stroke-width="5" stroke-linecap="round"/>`;
+ }),
+ // 2 盆栽
+ [0,1,2].map(v=>()=>{
+   const pot=`<path d="M46 70H114L106 104H54Z" fill="url(#g-ceramic)" stroke="#b89d7f" stroke-width="1.8" stroke-linejoin="round"/>
+     <rect x="42" y="64" width="76" height="10" rx="4" fill="url(#g-ceramic)" stroke="#b89d7f" stroke-width="1.6"/>
+     <path d="M50 84H110" stroke="${DECOR_ACCENTS[v]}" stroke-width="4"/><ellipse cx="80" cy="65" rx="34" ry="3.6" fill="#6d4c35"/>
+     <path d="M56 78L60 98" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>`;
+   const leaf=(x,y,r,s=1)=>`<path d="M${x} ${y}Q${x+14*s} ${y-12} ${x+26*s} ${y-4}Q${x+12*s} ${y+8} ${x} ${y}Z" fill="url(#g-leaf)" stroke="#4f7d45" stroke-width="1.1" transform="rotate(${r} ${x} ${y})"/>`;
+   if(v===0){
+     const flower=(cx,cy,r)=>`<g transform="translate(${cx} ${cy})">${Array.from({length:12},(_,i)=>`<ellipse cy="${-r}" rx="${r*.3}" ry="${r*.62}" fill="url(#g-sunpetal)" stroke="#d59a24" stroke-width=".6" transform="rotate(${i*30})"/>`).join('')}
+       <circle r="${r*.55}" fill="#7a4a2a" stroke="#5a341c" stroke-width="1"/><g fill="#a86a3a">${Array.from({length:10},(_,i)=>`<circle cx="${Math.cos(i*2.4)*r*.32}" cy="${Math.sin(i*2.4)*r*.32}" r="1"/>`).join('')}</g></g>`;
+     return `<path d="M68 66Q66 46 56 30M92 66Q94 44 106 26" fill="none" stroke="#5f8f4f" stroke-width="3.4" stroke-linecap="round"/>
+       ${leaf(66,52,-30,-1)}${leaf(94,50,20)}${leaf(80,62,-60)}${pot}${flower(56,28,13)}${flower(106,24,15)}`;
+   }
+   if(v===1){
+     const tulip=(x,y,c,d)=>`<path d="M${x-10} ${y}Q${x-12} ${y-18} ${x-5} ${y-20}L${x} ${y-12}L${x+5} ${y-20}Q${x+12} ${y-18} ${x+10} ${y}Q${x} ${y+8} ${x-10} ${y}Z" fill="${c}" stroke="${d}" stroke-width="1.3" stroke-linejoin="round"/><path d="M${x-6} ${y-14}Q${x-7} ${y-6} ${x-4} ${y}" fill="none" stroke="#fff" stroke-width="1.6" opacity=".6" stroke-linecap="round"/>`;
+     return `<path d="M62 66Q60 46 56 34M80 66V28M98 66Q100 46 106 36" fill="none" stroke="#5f8f4f" stroke-width="3" stroke-linecap="round"/>
+       <path d="M70 66Q56 48 58 38Q68 50 74 66Z M90 66Q104 48 104 40Q94 50 86 66Z" fill="url(#g-leaf)" stroke="#4f7d45" stroke-width="1"/>
+       ${pot}${tulip(56,36,'url(#g-petal-pink)','#c46a87')}${tulip(80,30,'url(#g-straw)','#a63a52')}${tulip(106,38,'url(#g-sunpetal)','#c98d1f')}`;
+   }
+   return `${[56,68,80,92,104].map((x,i)=>`<path d="M${x} 66Q${x+(i-2)*2} 44 ${x+(i-2)*5} ${22+Math.abs(i-2)*6}" fill="none" stroke="#6f9a5e" stroke-width="2.2" stroke-linecap="round"/>`).join('')}
+     ${leaf(64,62,-40,-1)}${leaf(96,62,30)}${pot}
+     ${[56,68,80,92,104].map((x,i)=>{const tx=x+(i-2)*5, ty=22+Math.abs(i-2)*6;return Array.from({length:7},(_,j)=>`<ellipse cx="${tx+(j%2?2.6:-2.6)-(i-2)*j*.4}" cy="${ty+j*4.2}" rx="3" ry="4" fill="url(#g-lavender)" stroke="#6d4f9a" stroke-width=".5"/>`).join('')}).join('')}
+     <path d="M66 70Q80 74 94 70" fill="none" stroke="#c8a4d8" stroke-width="2" stroke-linecap="round"/>`;
+ }),
+ // 3 吊旗
+ [0,1,2].map(v=>()=>{
+   const y=x=>14+22*(1-((x-80)/76)**2);
+   const cols=[['#f4a0b2','#c86a80'],['#f7d27a','#c99a2c'],['#9fd6c2','#5b9a86'],['#b8c8f0','#6d82c0']];
+   const shape=v===0?'M-11 0H11L0 24Z':v===1?'M0 -1L3.4 6.6L11.6 7.4L5.4 13L7.2 21L0 16.8L-7.2 21L-5.4 13L-11.6 7.4L-3.4 6.6Z':'M0 22C-24 7 -12 -6 0 4C12 -6 24 7 0 22Z';
+   return `<path d="M4 14Q80 58 156 14" fill="none" stroke="#8c694e" stroke-width="2.4"/><circle cx="4" cy="14" r="3" fill="url(#g-wood-dark)"/><circle cx="156" cy="14" r="3" fill="url(#g-wood-dark)"/>
+   ${[18,42,66,90,114,138].map((x,i)=>{const [c,d]=cols[i%4];return `<g transform="translate(${x} ${y(x)+1})"><path d="${shape}" fill="${c}" stroke="${d}" stroke-width="1.3" stroke-linejoin="round"/>
+     <path d="${shape}" fill="url(#g-shine)" opacity=".5"/>${v===0?`<path d="M-7 3H7" stroke="#fff" stroke-width="1" stroke-dasharray="1.5 2"/>`:''}</g>`;}).join('')}`;
+ }),
+ // 4 吊燈
+ [0,1,2].map(v=>()=>{
+   const glow=`<ellipse cx="80" cy="82" rx="54" ry="26" fill="url(#g-glow)" opacity=".75"/>`;
+   const cord=`<path d="M80 0V26" stroke="#6e5544" stroke-width="2.2"/><rect x="74" y="22" width="12" height="8" rx="3" fill="url(#g-gold)" stroke="#9a713f" stroke-width="1"/>`;
+   const bulb=`<ellipse cx="80" cy="70" rx="11" ry="9" fill="#fff8d6" stroke="#efd58a" stroke-width="1"/><ellipse cx="77" cy="67" rx="3" ry="2" fill="#fff"/>`;
+   if(v===0)return glow+cord+bulb+`<path d="M38 66Q38 28 80 27Q122 28 122 66Q101 60 80 62Q59 60 38 66Z" fill="url(#g-straw)" stroke="#a63a52" stroke-width="2"/>
+     <g fill="#fff4f2" stroke="#e7b8c0" stroke-width=".8"><ellipse cx="60" cy="44" rx="6" ry="4.6"/><ellipse cx="84" cy="38" rx="7" ry="5"/><ellipse cx="104" cy="50" rx="5" ry="4"/><ellipse cx="72" cy="56" rx="4" ry="3"/></g>
+     <path d="M48 46Q56 34 70 31" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>`;
+   if(v===1)return glow+cord+bulb+`${[-48,-24,0,24,48].map(r=>`<path d="M80 30C66 34 60 52 66 66Q74 70 80 66Q86 70 94 66C100 52 94 34 80 30Z" fill="url(#g-petal-pink)" stroke="#c46a87" stroke-width="1.3" transform="rotate(${r} 80 30) translate(0 2)" opacity=".95"/>`).join('')}
+     <circle cx="80" cy="34" r="6" fill="url(#g-sunpetal)" stroke="#c98d1f" stroke-width="1"/>`;
+   return glow+cord+`<path d="M80 64C74 64 72 72 76 78H84C88 72 86 64 80 64Z" fill="#fff6d2" stroke="#e3c27a" stroke-width="1"/><path d="M78 70Q80 66 82 70Q80 74 78 70" fill="none" stroke="#f2a33a" stroke-width="1.2"/>
+     <path d="M42 66Q44 34 80 30Q116 34 118 66Z" fill="url(#g-gold)" stroke="#8d6533" stroke-width="2"/>
+     <path d="M40 66H120" stroke="#8d6533" stroke-width="4" stroke-linecap="round"/><path d="M52 52Q60 38 76 36" fill="none" stroke="#fff6cf" stroke-width="3" stroke-linecap="round" opacity=".8"/>${sparkleAt(108,42,4)}`;
+ }),
+ // 5 菜單
+ [0,1,2].map(v=>()=>{
+   const legs=`<path d="M40 104L52 20M120 104L108 20" stroke="url(#g-wood-dark)" stroke-width="5" stroke-linecap="round"/>`;
+   const board=v===0?'url(#g-chalk)':v===1?'url(#g-wood)':'url(#g-pink-board)';
+   const ink=v===0?'#f3ecd9':v===1?'#6e4527':'#b85d76';
+   const title=['TODAY','BREAKFAST','MENU'][v];
+   const dots=v===0?'#f4c96b':v===1?'#a8743f':'#8dc7b2';
+   return legs+`<rect x="34" y="8" width="92" height="84" rx="8" fill="url(#g-wood-dark)"/>
+   <rect x="39" y="13" width="82" height="74" rx="5" fill="${board}" stroke="${v===0?'#c69c6d':'#e2c3a2'}" stroke-width="1.4"/>
+   ${v===1?'<g stroke="#9b6c45" stroke-width=".7" opacity=".35" fill="none"><path d="M42 30Q80 27 118 30M42 58Q80 55 118 58M42 76Q80 73 118 76"/></g>':''}
+   <text x="80" y="31" text-anchor="middle" font-family="Georgia,serif" font-size="${v===1?11:13}" font-weight="bold" fill="${ink}" letter-spacing="1">${title}</text>
+   <path d="M52 36H108" stroke="${ink}" stroke-width="1" opacity=".6" stroke-dasharray="${v===0?'3 2':'0'}"/>
+   ${[46,58,70].map(y=>`<circle cx="50" cy="${y}" r="2.2" fill="${dots}"/><path d="M56 ${y}H${y===58?96:104}" stroke="${ink}" stroke-width="2.2" stroke-linecap="round" opacity=".85"/><path d="M${y===58?100:108} ${y}H112" stroke="${ink}" stroke-width="2.2" stroke-linecap="round" opacity=".6"/>`).join('')}
+   <g transform="translate(92 74) scale(.16)">${FOOD.coffee}</g><g transform="translate(46 74) scale(.15)">${FOOD.toast}</g>
+   <rect x="36" y="90" width="88" height="5" rx="2" fill="url(#g-wood)"/>${v===0?'<rect x="58" y="88" width="10" height="3" rx="1.5" fill="#fff"/><rect x="72" y="88" width="7" height="3" rx="1.5" fill="#f4c96b"/>':''}`;
+ }),
+ // 6 餐檯（縮圖）
+ [0,1,2].map(v=>()=>{
+   const face=v===0?'url(#g-wood)':v===1?'url(#g-strawcream)':'url(#g-mintcounter)';
+   const edge=v===0?'#7a5133':v===1?'#b0617a':'#4f8a77';
+   return `<rect x="14" y="40" width="132" height="58" rx="6" fill="${face}" stroke="${edge}" stroke-width="2"/>
+   ${[22,64,106].map(x=>`<rect x="${x}" y="52" width="32" height="38" rx="5" fill="none" stroke="${edge}" stroke-width="1.4" opacity=".7"/><rect x="${x+3}" y="55" width="26" height="32" rx="3" fill="#fff" opacity=".18"/><circle cx="${x+16}" cy="58" r="2" fill="url(#g-gold)"/>`).join('')}
+   <rect x="8" y="28" width="144" height="14" rx="5" fill="${v===0?'url(#g-wood)':'#fffaf3'}" stroke="${edge}" stroke-width="2"/>
+   ${v===1?'<path d="M10 40Q18 50 24 40Q30 48 36 40Q44 52 50 40Q58 47 66 40Q72 50 80 40Q88 46 94 40Q102 52 110 40Q118 47 124 40Q132 50 140 40Q146 46 150 40" fill="#fffaf3" stroke="#e7b5c2" stroke-width="1.2"/><g fill="#e7607a"><circle cx="40" cy="30" r="2.6"/><circle cx="80" cy="30" r="2.6"/><circle cx="120" cy="30" r="2.6"/></g>':''}
+   ${v===2?`<g>${[30,58,86,114].map((x,i)=>`<ellipse cx="${x+8}" cy="24" rx="9" ry="5" fill="${['#f6b3c2','#fbe28e','#b9e0f5','#c9e8b6'][i]}" stroke="#d9c3a8" stroke-width=".8"/><rect x="${x}" y="23" width="16" height="3" fill="#fff8ee"/>`).join('')}</g>`:''}
+   <path d="M12 31H148" stroke="#fff" stroke-width="1.6" opacity=".6"/>`;
+ }),
+ // 7 風景（滿版）
+ [0,1,2].map(v=>()=>{
+   if(v===0)return `<rect width="160" height="112" fill="url(#g-sky-sakura)"/><circle cx="128" cy="24" r="12" fill="#fff1c6" opacity=".9"/>
+     <path d="M0 70Q30 44 64 64Q100 34 160 62V112H0Z" fill="#d8bfd0"/><path d="M0 86Q40 64 80 84Q118 62 160 82V112H0Z" fill="#c7dfb2"/>
+     ${[[20,40,1.2],[132,48,1],[66,58,.8]].map(([x,y,s])=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 52Q2 30 -2 10M0 30L-14 18M0 24L12 12" fill="none" stroke="#8f6a62" stroke-width="5" stroke-linecap="round"/>
+       ${Array.from({length:14},(_,i)=>`<circle cx="${Math.cos(i*1.9)*16}" cy="${6+Math.sin(i*1.9)*11}" r="${7+i%3*2}" fill="${i%3?'#f8c8d6':'#fbdbe4'}" stroke="#eaa7bb" stroke-width=".5"/>`).join('')}</g>`).join('')}
+     <g fill="#f7b6c8">${Array.from({length:10},(_,i)=>`<ellipse cx="${(i*37+11)%160}" cy="${30+(i*23)%60}" rx="2.2" ry="1.3" transform="rotate(${i*36} ${(i*37+11)%160} ${30+(i*23)%60})"/>`).join('')}</g>
+     <path d="M0 100Q40 92 80 100T160 98V112H0Z" fill="#a9c890"/>`;
+   if(v===1){
+     const tree=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})"><rect x="-2" y="18" width="4" height="10" fill="#7a5a3e"/><path d="M0 -22L14 0H7L18 18H-18L-7 0H-14Z" fill="${c}" stroke="#4d7a53" stroke-width="1" stroke-linejoin="round"/><path d="M-3 -14L-8 -4" stroke="#d7eec8" stroke-width="1.4" stroke-linecap="round" opacity=".7"/></g>`;
+     return `<rect width="160" height="112" fill="url(#g-sky-forest)"/><circle cx="30" cy="22" r="11" fill="#fff7cf"/>
+     <path d="M0 64Q34 40 70 58Q110 30 160 54V112H0Z" fill="#a9cfb0"/>
+     ${[[10,62,.9,'#7fae86'],[34,58,1.1,'#6b9e75'],[120,56,1.2,'#6b9e75'],[146,62,1,'#7fae86'],[96,64,.8,'#88b88d']].map(a=>tree(...a)).join('')}
+     <path d="M0 84Q40 66 84 82Q122 66 160 80V112H0Z" fill="#b8d897"/>
+     ${[[20,82,1.3,'#5f9468'],[60,86,1,'#6fa676'],[136,82,1.4,'#5f9468']].map(a=>tree(...a)).join('')}
+     <path d="M0 100Q40 92 80 100T160 98V112H0Z" fill="#a3c486"/>`;
+   }
+   return `<rect width="160" height="112" fill="url(#g-sky-rainbow)"/>
+     ${[['#f4a0b2',58],['#f7c97a',51],['#f6e58f',44],['#a9dcb9',37],['#a9c9ef',30]].map(([c,r])=>`<path d="M${80-r} 84A${r} ${r} 0 0 1 ${80+r} 84" fill="none" stroke="${c}" stroke-width="7.5"/>`).join('')}
+     <g fill="#fff"><ellipse cx="26" cy="80" rx="18" ry="9"/><ellipse cx="38" cy="74" rx="12" ry="9"/><ellipse cx="134" cy="80" rx="18" ry="9"/><ellipse cx="122" cy="74" rx="12" ry="9"/><ellipse cx="60" cy="22" rx="12" ry="5" opacity=".8"/></g>
+     <path d="M0 86Q30 70 62 84Q100 66 160 84V112H0Z" fill="#bfe0a2"/><path d="M0 98Q44 84 90 98Q128 86 160 96V112H0Z" fill="#a9d08c"/>
+     <g fill="#fff6c9">${[[20,96],[50,92],[104,100],[140,94]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2"/>`).join('')}</g>`;
+ }),
+ // 8 玩偶
+ [
+  ()=>`<ellipse cx="80" cy="100" rx="42" ry="8" fill="url(#g-wood)" stroke="#8b5e3c" stroke-width="1.4"/><svg x="44" y="0" width="72" height="102" viewBox="0 0 100 142">${characterBody('rabbit','happy')}</svg>`,
+  ()=>`<ellipse cx="80" cy="100" rx="42" ry="8" fill="url(#g-wood)" stroke="#8b5e3c" stroke-width="1.4"/><svg x="44" y="0" width="72" height="102" viewBox="0 0 100 142">${characterBody('bear','happy')}</svg>
+   <g transform="translate(110 72)"><path d="M-9 4Q-10 18 0 19Q10 18 9 4Z" fill="url(#g-honey)" stroke="#a96f22" stroke-width="1.2"/><rect x="-10" y="0" width="20" height="5" rx="2" fill="#e9a3a3" stroke="#b46767" stroke-width="1"/><text y="13.5" text-anchor="middle" font-size="4.4" font-weight="bold" fill="#8a5a24">HONEY</text></g>`,
+  ()=>`<ellipse cx="80" cy="100" rx="42" ry="8" fill="url(#g-velvet)" stroke="#8d2f40" stroke-width="1.4"/><svg x="44" y="0" width="72" height="102" viewBox="0 0 100 142">${characterBody('lucky','happy')}</svg>`
+ ],
+ // 9 獎牌
+ [
+  ()=>`<ellipse cx="80" cy="92" rx="44" ry="11" fill="url(#g-velvet)" stroke="#8d2f40" stroke-width="1.6"/><path d="M40 92Q80 104 120 92" fill="none" stroke="#f3c56a" stroke-width="1.4" stroke-dasharray="2 2"/>
+   <path d="M44 80L32 26L60 46L80 12L100 46L128 26L116 80Z" fill="url(#g-gold)" stroke="#8d6533" stroke-width="2.2" stroke-linejoin="round"/>
+   <rect x="42" y="74" width="76" height="12" rx="4" fill="url(#g-gold)" stroke="#8d6533" stroke-width="2"/>
+   <circle cx="32" cy="26" r="4" fill="#fff3c4" stroke="#8d6533"/><circle cx="80" cy="12" r="4.4" fill="#fff3c4" stroke="#8d6533"/><circle cx="128" cy="26" r="4" fill="#fff3c4" stroke="#8d6533"/>
+   <ellipse cx="80" cy="58" rx="7" ry="9" fill="#e8607e" stroke="#a63a52" stroke-width="1.2"/><ellipse cx="78" cy="55" rx="2" ry="3" fill="#fff" opacity=".7"/>
+   <circle cx="56" cy="80" r="3.4" fill="#78b6e3" stroke="#3f7aa8"/><circle cx="80" cy="80" r="3.4" fill="#7fc39a" stroke="#3f8a5b"/><circle cx="104" cy="80" r="3.4" fill="#78b6e3" stroke="#3f7aa8"/>
+   <path d="M52 44L62 66" stroke="#fff6cf" stroke-width="3" stroke-linecap="round" opacity=".7"/>${sparkleAt(122,50,5)}${sparkleAt(40,58,3.5)}`,
+  ()=>`<path d="M64 4L56 50H72L80 30L88 50H104L96 4Z" fill="#7aa6d8" stroke="#4d78a8" stroke-width="1.4"/><path d="M72 4H88L82 30H78Z" fill="#f2f6fb"/>
+   <circle cx="80" cy="66" r="32" fill="url(#g-gold)" stroke="#8d6533" stroke-width="2.4"/><circle cx="80" cy="66" r="24" fill="none" stroke="#fff1bd" stroke-width="1.8"/>
+   <path d="M80 47L85.6 59.4L99 60.6L88.8 69.4L92 82.6L80 75.6L68 82.6L71.2 69.4L61 60.6L74.4 59.4Z" fill="#fff8d9" stroke="#b9852f" stroke-width="1.4" stroke-linejoin="round"/>
+   <path d="M58 52Q64 42 76 40" fill="none" stroke="#fff6cf" stroke-width="3" stroke-linecap="round" opacity=".8"/>${sparkleAt(116,48,5)}${sparkleAt(46,82,3.5)}`,
+  ()=>`<rect x="52" y="88" width="56" height="14" rx="3" fill="url(#g-wood-dark)" stroke="#4f3322" stroke-width="1.4"/><rect x="66" y="91" width="28" height="8" rx="2" fill="url(#g-gold)"/>
+   <path d="M72 70H88L92 88H68Z" fill="url(#g-gold)" stroke="#8d6533" stroke-width="1.6"/>
+   <path d="M48 12H112V40Q112 66 80 72Q48 66 48 40Z" fill="url(#g-gold)" stroke="#8d6533" stroke-width="2.2"/>
+   <path d="M48 20H30Q26 48 52 52M112 20H130Q134 48 108 52" fill="none" stroke="#c99542" stroke-width="7" stroke-linecap="round"/>
+   <path d="M48 20H30Q26 48 52 52M112 20H130Q134 48 108 52" fill="none" stroke="#f3d38a" stroke-width="2.6" stroke-linecap="round"/>
+   <path d="M80 26L84.4 35.6L95 36.6L87 43.6L89.4 54L80 48.6L70.6 54L73 43.6L65 36.6L75.6 35.6Z" fill="#fff3c4" stroke="#b9852f" stroke-width="1.2"/>
+   <path d="M56 18L58 50" stroke="#fff6cf" stroke-width="3.4" stroke-linecap="round" opacity=".7"/>${sparkleAt(118,64,5)}${sparkleAt(42,30,3.5)}`
+ ]
+];
+// 店內用的長版吊旗：從兩側遮陽棚柱子垂到中央（中央掛鉤被招牌擋住），寬高比 480×60。
+function decorFlagsWide(v){
+  const cols=[['#f4a0b2','#c86a80'],['#f7d27a','#c99a2c'],['#9fd6c2','#5b9a86'],['#b8c8f0','#6d82c0']];
+  const shape=v===0?'M-11 0H11L0 24Z':v===1?'M0 -1L3.4 6.6L11.6 7.4L5.4 13L7.2 21L0 16.8L-7.2 21L-5.4 13L-11.6 7.4L-3.4 6.6Z':'M0 22C-24 7 -12 -6 0 4C12 -6 24 7 0 22Z';
+  const swag=(x0,x1)=>{const y=x=>6+20*(1-((x-(x0+x1)/2)/((x1-x0)/2))**2);
+    const xs=Array.from({length:7},(_,i)=>x0+18+i*((x1-x0-36)/6));
+    return `<path d="M${x0} 6Q${(x0+x1)/2} 46 ${x1} 6" fill="none" stroke="#8c694e" stroke-width="2.2"/>`
+      +xs.map((x,i)=>{const [c,d]=cols[(i+(x0>200?2:0))%4];return `<g transform="translate(${x.toFixed(1)} ${(y(x)+1).toFixed(1)})"><path d="${shape}" fill="${c}" stroke="${d}" stroke-width="1.3" stroke-linejoin="round"/><path d="${shape}" fill="url(#g-shine)" opacity=".5"/>${v===0?'<path d="M-7 3H7" stroke="#fff" stroke-width="1" stroke-dasharray="1.5 2"/>':''}</g>`;}).join('');};
+  return `<svg viewBox="0 0 480 60" xmlns="http://www.w3.org/2000/svg">${swag(4,240)}${swag(240,476)}<circle cx="4" cy="6" r="3.4" fill="url(#g-wood-dark)"/><circle cx="476" cy="6" r="3.4" fill="url(#g-wood-dark)"/></svg>`;
+}
+// 佈景縮圖與店面道具共用；k＝類別（0–9）、v＝款式（0–2）。
+function decorArt(k,v){
+  const inner=DECOR_ART[k][v]();
+  const full=k===7;
+  return `<svg viewBox="0 0 160 112" xmlns="http://www.w3.org/2000/svg" role="img"${full?' preserveAspectRatio="xMidYMid slice"':''}>${full?inner:decorFrame(inner,{shadow:k!==1&&k!==3&&k!==4,sparkle:k!==8})}</svg>`;
+}
+
+
+
+/* ======================= 音效與音樂 ======================= */
+// 音效與背景音樂共用同一個 AudioContext（瀏覽器對數量有限制）。
+let sharedAudioCtx=null;
+function getAudioCtx(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  if(!sharedAudioCtx)sharedAudioCtx=new AC();
+  if(sharedAudioCtx.state==='suspended')sharedAudioCtx.resume();
+  return sharedAudioCtx;
+}
 
 const Sound={
   ctx:null,
   enabled:true,
-  unlocked:false,
   // 音量集中管理：master 是總音量，其餘是各事件相對音量。
   // 想整體調小：改 master。想調單一音效：改 volumes 裡的數值。
   master:0.26,
@@ -300,11 +1033,7 @@ const Sound={
   },
   init(){
     if(!this.enabled) return;
-    const AC=window.AudioContext||window.webkitAudioContext;
-    if(!AC) return;
-    if(!this.ctx) this.ctx=new AC();
-    if(this.ctx.state==='suspended') this.ctx.resume();
-    this.unlocked=true;
+    this.ctx=getAudioCtx();
   },
   toggle(){
     this.enabled=!this.enabled;
@@ -368,9 +1097,136 @@ const Sound={
     };
     (s[name]||s.button)();
   }
-}
+};
 window.addEventListener('pointerdown',()=>Sound.init(),{once:true,passive:true});
+document.getElementById('soundToggle').addEventListener('click',()=>Sound.toggle());
 
+// Original procedural background music: gentle, cheerful café-style plucked melody.
+// No external audio files, libraries, or network requests are used.
+const CafeMusic={
+  enabled:true,
+  ctx:null,
+  bus:null,
+  timer:null,
+  step:0,
+  bpm:92,
+  volume:0.10,
+  percent:40,
+  // 16-bar original composition; each bar contains eight eighth-note slots.
+  bars:[
+    ['C3','G3',['E4','G4','B4'],['E5',null,'G5','A5','G5',null,'E5',null]],
+    ['A2','E3',['G4','C5','E5'],['C5',null,'E5',null,'A5','G5','E5',null]],
+    ['F2','C3',['A3','C4','E4'],['F5',null,'A5','G5','E5',null,'C5',null]],
+    ['G2','D3',['F4','A4','B4'],['D5','E5','F5',null,'G5',null,null,null]],
+    ['E3','B3',['G3','B3','D4'],['B4',null,'E5','G5','B5',null,'G5',null]],
+    ['A2','E3',['G3','C4','E4'],['A5',null,'E5',null,'C5','D5','E5',null]],
+    ['D3','A3',['F3','A3','C4'],['F5',null,'E5','D5','A4',null,'C5',null]],
+    ['G2','D3',['F3','B3','D4'],['B4','D5','G5',null,'F5','D5',null,null]],
+    ['C3','G3',['E4','G4','A4'],['E5',null,'G5',null,'C6','B5','A5',null]],
+    ['E3','B3',['G3','B3','D4'],['G5','E5','B4',null,'D5',null,'E5',null]],
+    ['F2','C3',['A3','C4','E4'],['A5',null,'G5','F5','E5',null,'C5',null]],
+    ['A2','E3',['G3','C4','E4'],['E5',null,'C5','B4','A4',null,'C5',null]],
+    ['D3','A3',['F3','A3','C4'],['D5','F5','A5',null,'G5',null,'F5',null]],
+    ['G2','D3',['F3','A3','B3'],['D5',null,'B4','D5','G5',null,'F5',null]],
+    ['C3','G3',['E4','G4','B4'],['E5',null,'G5','E5','C5',null,'D5',null]],
+    ['G2','D3',['F3','B3','D4'],['B4',null,'D5',null,'G5','F5','D5',null]]
+  ],
+  freq(name){
+    const m=name.match(/^([A-G])(#?)(\d)$/);
+    const semis={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+    const n=semis[m[1]]+(m[2]?1:0)+(+m[3]-4)*12-9;
+    return 440*Math.pow(2,n/12);
+  },
+  init(){
+    this.ctx=getAudioCtx();
+    if(!this.ctx)return false;
+    if(!this.bus){
+      this.bus=this.ctx.createGain();
+      this.bus.gain.value=this.volume;
+      this.bus.connect(this.ctx.destination);
+    }
+    return true;
+  },
+  note(name,when,duration=.24,level=.22,wave='sine'){
+    const ctx=this.ctx;
+    const osc=ctx.createOscillator(),gain=ctx.createGain();
+    osc.type=wave;osc.frequency.setValueAtTime(this.freq(name),when);
+    gain.gain.setValueAtTime(.0001,when);
+    gain.gain.exponentialRampToValueAtTime(level,when+.018);
+    gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
+    osc.connect(gain);gain.connect(this.bus);
+    osc.start(when);osc.stop(when+duration+.03);
+  },
+  tick(){
+    if(!this.enabled||!this.ctx||this.ctx.state!=='running')return;
+    const beat=60/this.bpm/2,t=this.ctx.currentTime+.035;
+    const i=this.step%8,bar=this.bars[Math.floor(this.step/8)%this.bars.length];
+    const [root,fifth,chord,melody]=bar;
+    if(melody[i]){
+      this.note(melody[i],t,beat*(melody[i+1]? .85:1.7),.20,'sine');
+      this.note(melody[i],t,.13,.035,'triangle');
+    }
+    if(i===0||i===4)this.note(i===0?root:fifth,t,beat*2.7,.14,'triangle');
+    if(i===2||i===6)chord.forEach((n,j)=>this.note(n,t+j*.018,beat*1.65,.055,'triangle'));
+    if(i%2===1)this.note(chord[Math.floor(i/2)%3],t,beat*.85,.045,'sine');
+    this.step=(this.step+1)%(this.bars.length*8);
+  },
+  setVolume(value){
+    this.percent=Math.max(0,Math.min(100,Number(value)||0));
+    this.volume=.25*this.percent/100;
+    if(this.bus&&this.ctx&&this.enabled){const t=this.ctx.currentTime;this.bus.gain.cancelScheduledValues(t);this.bus.gain.setTargetAtTime(this.volume,t,.035);}
+    document.getElementById('musicVolume').value=this.percent;
+    document.getElementById('musicVolumeValue').textContent=this.percent+'%';
+    Store.set(KEY_VOLUME,String(this.percent));
+  },
+  start(){
+    if(!this.enabled||this.timer)return;
+    if(!this.init())return;
+    this.bus.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.bus.gain.setTargetAtTime(this.volume,this.ctx.currentTime,.045);
+    this.step=0;
+    this.tick();
+    this.timer=setInterval(()=>this.tick(),(60/this.bpm/2)*1000);
+    this.updateButton();
+  },
+  stop(){
+    if(this.timer){clearInterval(this.timer);this.timer=null;}
+    if(this.bus&&this.ctx){
+      const now=this.ctx.currentTime;
+      this.bus.gain.cancelScheduledValues(now);
+      this.bus.gain.setTargetAtTime(.0001,now,.045);
+    }
+    this.updateButton();
+  },
+  toggle(){
+    this.enabled=!this.enabled;
+    Store.set(KEY_MUSIC,this.enabled?'1':'0');
+    if(this.enabled)this.start();else this.stop();
+    this.updateButton();
+  },
+  updateButton(){
+    const b=document.getElementById('musicToggle');
+    if(!b)return;
+    b.textContent=this.enabled?'🎵':'🔇';
+    b.classList.toggle('off',!this.enabled);
+    b.title=this.enabled?'背景音樂：開啟':'背景音樂：關閉';
+    b.setAttribute('aria-label',b.title);
+  }
+};
+CafeMusic.enabled=Store.get(KEY_MUSIC,'rabbitCafeMusic')!=='0';
+document.getElementById('musicToggle').addEventListener('click',()=>CafeMusic.toggle());
+// 瀏覽器要求使用者先互動才能播放聲音：在第一次點擊時依偏好開始播放。
+window.addEventListener('pointerdown',()=>{
+  if(CafeMusic.enabled)CafeMusic.start();
+},{once:true,passive:true,capture:true});
+CafeMusic.updateButton();
+{
+  const v=Number(Store.get(KEY_VOLUME,'rabbitCafeVolume') ?? 40);
+  CafeMusic.setVolume(Number.isFinite(v)?v:40);
+}
+document.getElementById('musicVolume').addEventListener('input',e=>CafeMusic.setVolume(e.target.value));
+
+/* ======================= 關卡與狀態 ======================= */
 const LEVELS=[
  {time:50,target:100,maxCust:2,recipes:['toast'],customers:['rabbit'],intro:'第 1 關：只要做吐司。每份餐點都會變成收入！'},
  {time:55,target:140,maxCust:2,recipes:['toast','milk'],customers:['rabbit','bear'],intro:'第 2 關：新增牛奶。牛奶可以直接拿！'},
@@ -383,408 +1239,674 @@ const LEVELS=[
  {time:80,target:680,maxCust:4,recipes:['toast','milk','coffee','egg_toast','pancake','cheese_toast'],customers:['rabbit','bear','cat','dog'],candies:3,intro:'第 9 關：新增糖果。完成套餐可以得到更多收入！'},
  {time:90,target:820,maxCust:5,recipes:['toast','milk','coffee','egg_toast','pancake','cheese_toast'],customers:['rabbit','bear','cat','dog'],candies:3,intro:'第 10 關：綜合挑戰。準備多份餐點，一次完成套餐！'}
 ];
-const CUST={rabbit:{icon:'🐰',name:'小兔',pat:22,pref:[]},bear:{icon:'🐻',name:'小熊',pat:30,pref:[]},cat:{icon:'🐱',name:'小貓',pat:23,pref:['milk']},dog:{icon:'🐶',name:'小狗',pat:24,pref:['pancake']}};
-let state, timer, spawnTimer, loop, machines, lastVisualUpdate=0;
+const CUST={
+  rabbit:{icon:'🐰',name:'小兔',pat:22,pref:[]},
+  bear:{icon:'🐻',name:'小熊',pat:30,pref:[]},
+  cat:{icon:'🐱',name:'小貓',pat:23,pref:['milk']},
+  dog:{icon:'🐶',name:'小狗',pat:24,pref:['pancake']}
+};
+const TICK_MS=120;
+let state=null, machines=null, timer=null, spawnTimer=null, loop=null, lastVisualUpdate=0;
+let initialSpawns=[];
+
 function createStatsForLevel(levelIndex){
   const stats={};
-  (LEVELS[levelIndex]?.recipes||[]).forEach(k=>stats[k]={sold:0, failed:0, burned:0});
+  (LEVELS[levelIndex]?.recipes||[]).forEach(k=>{stats[k]={sold:0,failed:0,burned:0};});
   return stats;
 }
-function ensureStat(recipeKey){
-  if(!state || !recipeKey) return null;
-  if(!state.stats) state.stats={};
-  if(!state.stats[recipeKey]) state.stats[recipeKey]={sold:0, failed:0, burned:0};
-  return state.stats[recipeKey];
+function addStat(recipeKey,field,amount=1){
+  if(!state||!recipeKey)return;
+  if(!state.stats[recipeKey])state.stats[recipeKey]={sold:0,failed:0,burned:0};
+  const st=state.stats[recipeKey];
+  if(field in st)st[field]+=amount;
 }
-function addStat(recipeKey, field, amount=1){
-  const st=ensureStat(recipeKey);
-  if(st && field in st) st[field]+=amount;
-}
-function recordOrderStats(order, field){
-  getOrderItems(order).forEach(k=>addStat(k, field, 1));
-}
-function recordBurn(machine){
-  if(machine && machine.burnRecipe) addStat(machine.burnRecipe, 'burned', 1);
-}
+function recordOrderStats(order,field){getOrderItems(order).forEach(k=>addStat(k,field,1));}
+function recordBurn(machine){if(machine?.burnRecipe)addStat(machine.burnRecipe,'burned',1);}
 function canBurnRecipe(recipeKey){
   // 只有需要機器烹調的餐點才顯示燒焦數；飲料如牛奶、咖啡不顯示。
   return ['toast','cheese_toast','egg_toast','pancake'].includes(recipeKey);
 }
 function statsTableHtml(){
-  const lv=LEVELS[state.level];
-  const keys=lv.recipes.slice();
+  const keys=LEVELS[state.level].recipes;
   return `<div class="statsWrap">${keys.map(k=>{
     const st=state.stats?.[k]||{sold:0,failed:0,burned:0};
     const burnHtml=canBurnRecipe(k)?`<span class="burnNum">燒焦 ${st.burned}</span>`:'';
-    return `<div class="statCard"><div class="statIcon">${dishSvg(RECIPES[k].need)}</div><div class="statName">${RECIPES[k].name}</div><div class="statNums"><span class="soldNum">成功 ${st.sold}</span><span class="failNum">失敗 ${st.failed}</span>${burnHtml}</div></div>`;
+    return `<div class="statCard"><div class="statIcon">${dishSvg(RECIPES[k].need)}</div><div class="statName">${esc(RECIPES[k].name)}</div><div class="statNums"><span class="soldNum">成功 ${st.sold}</span><span class="failNum">失敗 ${st.failed}</span>${burnHtml}</div></div>`;
   }).join('')}</div>`;
 }
 function isMobileGameLayout(){
-  return window.matchMedia && window.matchMedia('(max-width: 900px), (hover: none) and (pointer: coarse)').matches;
+  return window.matchMedia?.('(max-width: 900px), (hover: none) and (pointer: coarse)').matches;
 }
 function effectiveMaxCust(level){
   const base=LEVELS[level].maxCust;
   return isMobileGameLayout()?Math.min(base,4):base;
 }
+function unlocked(level){
+  return Number.isInteger(level)&&level>=0&&level<LEVELS.length&&decor.slice(0,level).every(v=>v>=0);
+}
+function stopRound(){
+  clearInterval(timer);clearInterval(spawnTimer);clearInterval(loop);
+  initialSpawns.forEach(clearTimeout);initialSpawns=[];
+  if(state)state.running=false;
+}
+function createMachines(){
+  return {
+    toast:{name:'烤吐司機',action:'烤吐司',out:'toast',burnRecipe:'toast',dur:2600,burn:5200,status:'idle',start:0},
+    egg:{name:'平底鍋',action:'煎蛋',out:'egg',burnRecipe:'egg_toast',dur:3000,burn:6000,status:'idle',start:0},
+    pancake:{name:'鬆餅機',action:'做鬆餅',out:'pancake',burnRecipe:'pancake',dur:3200,burn:6500,status:'idle',start:0}
+  };
+}
 function initState(level=0){
- state={level, time:LEVELS[level].time, score:0, selected:null, holding:null, plates:Array(6).fill(null), customers:[], nextId:1, running:true, combo:0, candyMode:false, candies:LEVELS[level].candies||0, levelStars:Array(10).fill(0), stats:createStatsForLevel(level)};
- machines={toast:{name:'烤吐司機',action:'烤吐司',input:'bread',out:'toast',burnRecipe:'toast',dur:2600,burn:5200,status:'idle',start:0}, egg:{name:'平底鍋',action:'煎蛋',input:'raw_egg',out:'egg',burnRecipe:'egg_toast',dur:3000,burn:6000,status:'idle',start:0}, pancake:{name:'鬆餅機',action:'做鬆餅',input:'batter',out:'pancake',burnRecipe:'pancake',dur:3200,burn:6500,status:'idle',start:0}};
- document.getElementById('levelNo').textContent=level+1; document.getElementById('target').textContent=LEVELS[level].target; document.getElementById('candies').textContent=state.candies;
- setSpeech(LEVELS[level].intro); renderAll();
- clearInterval(timer); clearInterval(spawnTimer); clearInterval(loop);
- timer=setInterval(()=>{ if(!state.running)return; state.time--; if(state.time<=0)endLevel(); renderHUD(); },1000);
- spawnTimer=setInterval(()=>{ if(state.running) maybeSpawn(); },1600);
- loop=setInterval(update,120);
- for(let i=0;i<Math.min(2,effectiveMaxCust(level));i++) setTimeout(maybeSpawn, 500+i*900);
-}
-function setSpeech(t){document.getElementById('speech').textContent=t;}
-function toastMsg(t){let d=document.createElement('div');d.className='toast';d.textContent=t;document.getElementById('game').appendChild(d);setTimeout(()=>d.remove(),850);}
-function moneyMsg(amount){let d=document.createElement('div');d.className='moneyPop';d.textContent=`+$${amount}`;document.getElementById('game').appendChild(d);setTimeout(()=>d.remove(),900);}
-function renderHUD(){document.getElementById('time').textContent=state.time;document.getElementById('score').textContent=state.score;document.getElementById('candies').textContent=state.candies; const sb=document.getElementById('soundToggle'); if(sb && !sb.dataset.bound){sb.dataset.bound='1'; sb.onpointerdown=(e)=>{e.preventDefault(); e.stopPropagation(); Sound.toggle();};}}
-function renderAll(){renderHUD(); renderIngredients(); renderMachines(); renderPlates(); renderCustomers();}
-function renderIngredients(){
- const lv=LEVELS[state.level], box=document.getElementById('ingredients'); box.innerHTML='';
- const add=(txt,fn,locked=false)=>{let b=document.createElement('button');b.innerHTML=txt;if(locked)b.className='locked';b.onpointerdown=(e)=>{e.preventDefault(); Sound.play('button'); fn();};box.appendChild(b)};
- if(lv.recipes.includes('cheese_toast')) add(btnLabel('cheese','起司'),()=>addPlate('cheese'));
- if(lv.recipes.includes('coffee')) add(btnLabel('coffee','咖啡'),()=>addPlate('coffee'));
- if(lv.recipes.includes('milk')) add(btnLabel('milk','牛奶'),()=>addPlate('milk'));
- if(state.candies>0) add(btnLabel('candy','糖果安撫'),()=>{state.candyMode=true; state.selected=null; state.holding=null; renderPlates(); toastMsg('請點一位客人');});
- add('🗑️ 丟掉選取盤',()=>discardSelected());
-}
-function renderMachines(){
- const box=document.getElementById('machines'); box.innerHTML='';
- Object.entries(machines).forEach(([key,m])=>{
-   if(key==='egg'&&!LEVELS[state.level].recipes.includes('egg_toast'))return;
-   if(key==='pancake'&&!LEVELS[state.level].recipes.includes('pancake'))return;
-   let div=document.createElement('div'); div.className='machine '+m.status;
-   let pct=0; if(m.status!=='idle') pct=Math.min(100,((Date.now()-m.start)/m.dur)*100);
-   div.innerHTML=`<div class="machineName">${m.name}</div><div class="progress"><span style="width:${pct}%"></span></div>`;
-   let btn=document.createElement('button'); btn.className='takeBtn '+m.status;
-   if(m.status==='idle'){
-     btn.textContent=m.action;
-     btn.onpointerdown=(e)=>{e.preventDefault(); Sound.play('button'); startMachine(key)};
-   } else if(m.status==='cook'){
-     btn.textContent='製作中'; btn.disabled=true;
-   } else if(m.status==='ready'){
-     btn.textContent='拿取'; btn.onpointerdown=(e)=>{e.preventDefault(); Sound.play('button'); takeMachine(key)};
-   } else {
-     btn.textContent='丟掉'; btn.onpointerdown=(e)=>{e.preventDefault(); Sound.play('trash'); m.status='idle';m.burnCounted=false;toastMsg('沒關係～再試一次');renderMachines();}
-   }
-   div.appendChild(btn); box.appendChild(div);
- });
-}
-function renderPlates(){
- const box=document.getElementById('plates'); box.innerHTML='';
- state.plates.forEach((p,i)=>{
-   let d=document.createElement('div');
-   d.className='plate '+(state.selected===i?'selected':'')+(state.holding?' holdingTarget':'');
-   if(p){ d.innerHTML=dishSvg(p)+`<span class="small">${i+1}</span>`; d.title=recipeNameForPlate(p); }
-   else { d.textContent='盤'; d.style.opacity=.55; }
-   d.onpointerdown=(e)=>{e.preventDefault(); Sound.play('button'); clickPlate(i);};
-   box.appendChild(d);
- });
-}
-function clickPlate(i){
- const p=state.plates[i];
- state.candyMode=false;
- if(state.holding){
-   placeHeldOnPlate(i);
-   return;
- }
- if(!p){ state.selected=null; toastMsg('這是空盤子'); renderPlates(); return; }
- const complete=Object.keys(RECIPES).some(k=>matchRecipe(p,k));
- if(complete){
-   state.selected=(state.selected===i?null:i);
-   renderPlates();
-   return;
- }
- // 未完成的單一食材盤可拿起來，再點另一個盤子組合。
- state.holding={items:p.slice(), source:i};
- state.plates[i]=null;
- state.selected=null;
- toastMsg('拿起 '+p.map(x=>ITEMS[x]?.[0]||x).join('+'));
- renderPlates();
-}
-function firstEmptyPlate(){return state.plates.findIndex(p=>!p);}
-function plateCount(){return state.plates.filter(Boolean).length;}
-function placeNewPlate(items){
- const idx=firstEmptyPlate();
- if(idx<0){toastMsg('盤子滿了！');return false;}
- state.plates[idx]=items.slice();
- state.selected=idx;
- return true;
-}
-function placeHeldOnPlate(i){
- const held=state.holding;
- if(!held)return;
- const current=state.plates[i];
- if(!current){
-   state.plates[i]=held.items.slice();
-   state.selected=i;
-   state.holding=null;
-   Sound.play('place');
-   toastMsg(recipeNameForPlate(state.plates[i]));
-   renderPlates();
-   return;
- }
- const next=current.concat(held.items);
- if(isRecipePrefix(next)){
-   state.plates[i]=next;
-   state.selected=i;
-   state.holding=null;
-   Sound.play(matchRecipe(next,'cheese_toast')||matchRecipe(next,'egg_toast')?'dish':'place');
-   toastMsg(recipeNameForPlate(next));
-   renderPlates();
-   return;
- }
- // 無法組合時，不要把牛奶、咖啡等套餐單品硬塞到吐司上。
- // 例如「吐司＋牛奶」是套餐，應該是兩個盤子：一盤吐司、一盤牛奶。
- // 如果玩家拿著新食材點到不相容的盤子，就自動放到空盤，避免誤以為失敗或把食材吃掉。
- if(held.source==null){
-   const empty=firstEmptyPlate();
-   if(empty>=0){
-     state.plates[empty]=held.items.slice();
-     state.selected=empty;
-     state.holding=null;
-     Sound.play('place');
-     toastMsg('套餐要分盤，已放到空盤');
-     renderPlates();
-     return;
-   }
-   Sound.play('wrong');
-   toastMsg('這個要放另一個空盤喔');
-   renderPlates();
-   return;
- }
- // 從盤子拿起的食材若無法組合，放回原盤，避免誤丟。
- if(held.source!=null && !state.plates[held.source]) state.plates[held.source]=held.items.slice();
- state.holding=null;
- Sound.play('wrong');
- toastMsg('這樣不能組合喔');
- renderPlates();
-}
-function renderCustomers(){
- const row=document.getElementById('customerRow'); row.innerHTML='';
- state.customers.forEach(c=>{
-   const orderItems=getOrderItems(c.order);
-   let div=document.createElement('div');
-   div.className='customer';
-   let w=Math.max(0,Math.floor(c.pat/c.maxPat*100));
-   let orderHtml=orderItems.map(k=>dishSvg(RECIPES[k].need)).join('');
-   let comboClass=orderItems.length>1?' combo':'';
-   const patienceClass = w > 50 ? 'green' : (w >= 20 ? 'yellow' : 'red');
-   div.innerHTML=`<div class="orderBubble${comboClass}">${orderHtml}</div><div class="animal">${c.icon}</div><div class="patience ${patienceClass}"><span style="width:${w}%"></span></div><div class="custName">${c.name}</div>`;
-   div.onpointerdown=(e)=>{e.preventDefault(); Sound.play('button'); clickCustomer(c.id);};
-   row.appendChild(div);
- });
+  if(!unlocked(level)){showStart();return;}
+  stopRound();
+  document.getElementById('homeToggle').hidden=false;
+  const lv=LEVELS[level];
+  state={level, time:lv.time, score:0, selected:null, holding:null, plates:Array(6).fill(null),
+         customers:[], nextId:1, running:true, candyMode:false, candies:lv.candies||0, stats:createStatsForLevel(level)};
+  machines=createMachines();
+  document.getElementById('levelNo').textContent=level+1;
+  document.getElementById('target').textContent=lv.target;
+  setSpeech(lv.intro);
+  renderAll();
+  timer=setInterval(()=>{
+    if(!state.running)return;
+    state.time--;
+    if(state.time<=0)endLevel();
+    renderHUD();
+  },1000);
+  spawnTimer=setInterval(()=>{if(state.running)maybeSpawn();},1600);
+  loop=setInterval(update,TICK_MS);
+  for(let i=0;i<Math.min(2,effectiveMaxCust(level));i++){
+    initialSpawns.push(setTimeout(()=>{if(state?.running)maybeSpawn();},500+i*900));
+  }
 }
 
-function getOrderItems(order){return Array.isArray(order)?order:[order];}
-function orderLabel(order){return getOrderItems(order).map(k=>RECIPES[k].name).join('＋');}
-function baseOrderPrice(order){return getOrderItems(order).reduce((sum,k)=>sum+(RECIPES[k]?.price||0),0);}
-function comboBonusRate(order){let n=getOrderItems(order).length; return n>=3?0.20:n===2?0.10:0;}
-function orderValue(order, patienceRatio=1){
-  const base=baseOrderPrice(order);
-  const combo=Math.round(base*comboBonusRate(order));
-  const tip=patienceRatio>.65?Math.round((base+combo)*0.20):patienceRatio>.35?Math.round((base+combo)*0.10):0;
-  return {base, combo, tip, total:base+combo+tip};
+/* ======================= 畫面更新 ======================= */
+function setSpeech(t){document.getElementById('speech').textContent=t;}
+function floatMsg(className,text,ms){
+  const d=document.createElement('div');
+  d.className=className;d.textContent=text;
+  document.getElementById('game').appendChild(d);
+  setTimeout(()=>d.remove(),ms);
 }
-function possibleOrdersForLevel(){
-  const lv=LEVELS[state.level];
-  const singles=lv.recipes.map(x=>[x]);
-  const combos=COMBO_ORDERS.filter(o=>state.level+1>=o.level && o.items.every(x=>lv.recipes.includes(x))).map(o=>o.items);
-  return singles.concat(combos);
+function toastMsg(t){floatMsg('toast',t,850);}
+function moneyMsg(amount){floatMsg('moneyPop',`+$${amount}`,900);}
+function renderHUD(){
+  document.getElementById('time').textContent=state.time;
+  document.getElementById('score').textContent=state.score;
+  document.getElementById('candies').textContent=state.candies;
 }
-function findPlateForRecipe(recipeKey, used=new Set()){
-  for(let i=0;i<state.plates.length;i++){
-    if(used.has(i) || !state.plates[i]) continue;
-    if(matchRecipe(state.plates[i], recipeKey)) return i;
-  }
-  return -1;
+function renderAll(){renderHUD();renderIngredients();renderMachines();renderPlates();renderCustomers();}
+
+function renderIngredients(){
+  const lv=LEVELS[state.level], box=document.getElementById('ingredients');
+  box.replaceChildren();
+  const add=(html,fn)=>{
+    const b=document.createElement('button');
+    if(typeof html==='string')b.textContent=html;else b.appendChild(html);
+    onPress(b,()=>{Sound.play('button');fn();});
+    box.appendChild(b);
+  };
+  if(lv.recipes.includes('cheese_toast'))add(btnLabel('cheese','起司'),()=>addPlate('cheese'));
+  if(lv.recipes.includes('coffee'))add(btnLabel('coffee','咖啡'),()=>addPlate('coffee'));
+  if(lv.recipes.includes('milk'))add(btnLabel('milk','牛奶'),()=>addPlate('milk'));
+  if(state.candies>0)add(btnLabel('candy','糖果安撫'),()=>{
+    state.candyMode=true;state.selected=null;state.holding=null;
+    renderPlates();toastMsg('請點一位客人');
+  });
+  add('🗑️ 丟掉選取盤',discardSelected);
 }
-function findPlatesForOrder(order){
-  const used=new Set(), indices=[];
-  for(const item of getOrderItems(order)){
-    const idx=findPlateForRecipe(item, used);
-    if(idx<0) return null;
-    used.add(idx); indices.push(idx);
-  }
-  return indices;
+
+function machineVisible(key){
+  const recipes=LEVELS[state.level].recipes;
+  if(key==='egg')return recipes.includes('egg_toast');
+  if(key==='pancake')return recipes.includes('pancake');
+  return true;
 }
-function normList(list){return list.slice().sort().join(',');}
-function isRecipePrefix(list){
-  const got=list.slice().sort();
-  return Object.values(RECIPES).some(r=>{
-    const need=r.need.slice().sort();
-    return got.every(x=>need.includes(x)) && got.length<=need.length;
+function machineProgress(m){
+  return m.status==='idle'?0:Math.min(100,((Date.now()-m.start)/m.dur)*100);
+}
+// 只在設備狀態改變時重建 DOM；製作中只更新進度條寬度，讓動畫能完整播放。
+function renderMachines(){
+  const box=document.getElementById('machines');
+  box.replaceChildren();
+  Object.entries(machines).forEach(([key,m])=>{
+    if(!machineVisible(key))return;
+    const div=document.createElement('div');
+    div.className='machine '+m.status;
+    div.dataset.machine=key;
+    div.dataset.status=m.status;
+    div.innerHTML=`<div class="machineName">${machineArt(key,m.status)}</div><div class="progress"><span style="width:${machineProgress(m)}%"></span></div>`;
+    div.querySelector('.machineName').appendChild(document.createTextNode(m.name));
+    const btn=document.createElement('button');
+    btn.className='takeBtn '+m.status;
+    const actions={
+      idle:[m.action,()=>{Sound.play('button');startMachine(key);}],
+      cook:['製作中',()=>{toastMsg('還在製作中，完成會有提示音喔');}],
+      ready:['拿取',()=>{Sound.play('button');takeMachine(key);}],
+      burn:['丟掉',()=>{Sound.play('trash');m.status='idle';toastMsg('沒關係～再試一次');renderMachines();}]
+    };
+    const [label,handler]=actions[m.status];
+    btn.textContent=label;
+    // 整張設備卡都可點；鍵盤操作按鈕時，click 會冒泡到卡片。
+    onPress(div,handler);
+    if(m.status==='cook')btn.setAttribute('aria-disabled','true');
+    div.appendChild(btn);
+    box.appendChild(div);
   });
 }
-function recipeNameForPlate(plate){
-  let key=Object.keys(RECIPES).find(k=>matchRecipe(plate,k));
-  return key?RECIPES[key].name:'料理中';
+function refreshMachines(){
+  const box=document.getElementById('machines');
+  for(const [key,m] of Object.entries(machines)){
+    if(!machineVisible(key))continue;
+    const el=box.querySelector(`[data-machine="${key}"]`);
+    if(!el||el.dataset.status!==m.status){renderMachines();return;}
+  }
+  for(const [key,m] of Object.entries(machines)){
+    if(m.status!=='cook')continue;
+    const bar=box.querySelector(`[data-machine="${key}"] .progress span`);
+    if(bar)bar.style.width=machineProgress(m)+'%';
+  }
+}
+
+function renderPlates(){
+  const box=document.getElementById('plates');
+  const focused=box.contains(document.activeElement)?document.activeElement.dataset.plate:null;
+  box.replaceChildren();
+  state.plates.forEach((p,i)=>{
+    const d=document.createElement('div');
+    d.className='plate'+(state.selected===i?' selected':'');
+    d.dataset.plate=i;
+    if(p)d.innerHTML=dishSvg(p);
+    const number=document.createElement('span');number.className='small';
+    number.textContent=String(i+1);d.appendChild(number);
+    const label=p?`盤子 ${i+1}：${recipeNameForPlate(p)}`:`空盤 ${i+1}`;
+    d.title=p?recipeNameForPlate(p):`空盤 ${i+1}`;
+    activatable(d,label,()=>{Sound.play('button');clickPlate(i);});
+    box.appendChild(d);
+  });
+  if(focused!=null)box.querySelector(`[data-plate="${focused}"]`)?.focus();
+}
+
+// 客人座位：從中間往兩側安排，入座後位置固定，別的客人來去都不會讓他移動。
+function seatOrder(n){
+  const mid=(n-1)/2;
+  return [...Array(n).keys()].sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid)||a-b);
+}
+function assignSeats(){
+  const n=effectiveMaxCust(state.level);
+  const used=new Set(state.customers.filter(c=>c.seat!=null).map(c=>c.seat));
+  for(const c of state.customers){
+    if(c.seat!=null)continue;
+    c.seat=seatOrder(n).find(s=>!used.has(s))??0;
+    used.add(c.seat);
+  }
+  return n;
+}
+function renderCustomers(){
+  const row=document.getElementById('customerRow');
+  const seats=assignSeats();
+  row.style.gridTemplateColumns=`repeat(${seats},minmax(0,1fr))`;
+  const active=new Set(state.customers.map(c=>String(c.id)));
+  const existing=new Map();
+  for(const el of Array.from(row.children)){
+    if(!active.has(el.dataset.guestId))el.remove();
+    else existing.set(el.dataset.guestId,el);
+  }
+  state.customers.forEach((c,index)=>{
+    const ratio=Math.max(0,Math.min(1,c.pat/c.maxPat));
+    const w=Math.floor(ratio*100);
+    const mood=ratio>.5?'happy':ratio>=.2?'waiting':'upset';
+    const color=mood==='happy'?'green':mood==='waiting'?'yellow':'red';
+    let div=existing.get(String(c.id));
+    if(!div){
+      div=document.createElement('div');
+      div.dataset.guestId=String(c.id);
+      div.className='customer';
+      div.style.setProperty('--guest-delay',`${index*90}ms`);
+      div.style.gridColumn=String(c.seat+1);
+      const items=getOrderItems(c.order);
+      div.innerHTML=`<div class="orderBubble${items.length>1?' combo':''}">${items.map(k=>dishSvg(RECIPES[k].need)).join('')}</div><div class="animal"></div><div class="patience"><span></span></div><div class="custName"></div>`;
+      div.querySelector('.custName').textContent=c.name;
+      activatable(div,`${c.name}：${orderLabel(c.order)}`,()=>{
+        if(!state?.running)return;
+        Sound.play('button');clickCustomer(c.id);
+      });
+      row.appendChild(div);
+    }
+    if(div.dataset.mood!==mood){
+      div.classList.remove('mood-happy','mood-waiting','mood-upset');
+      div.classList.add('mood-'+mood);
+      div.dataset.mood=mood;
+      div.querySelector('.animal').innerHTML=animalArt(c.icon,mood==='happy'?1:mood==='waiting'?.35:0);
+      div.querySelector('.patience').className='patience '+color;
+    }
+    const bar=div.querySelector('.patience span');
+    if(bar.style.width!==w+'%')bar.style.width=w+'%';
+  });
+}
+
+/* ======================= 盤子與食材 ======================= */
+function clickPlate(i){
+  const p=state.plates[i];
+  state.candyMode=false;
+  if(state.holding){placeHeldOnPlate(i);return;}
+  if(!p){state.selected=null;toastMsg('這是空盤子');renderPlates();return;}
+  const complete=Object.keys(RECIPES).some(k=>matchRecipe(p,k));
+  if(complete){
+    state.selected=(state.selected===i?null:i);
+    renderPlates();
+    return;
+  }
+  // 未完成的單一食材盤可拿起來，再點另一個盤子組合。
+  state.holding={items:p.slice(),source:i};
+  state.plates[i]=null;
+  state.selected=null;
+  toastMsg('拿起 '+p.map(x=>ITEM_NAMES[x]||x).join('+'));
+  renderPlates();
+}
+function firstEmptyPlate(){return state.plates.findIndex(p=>!p);}
+function placeNewPlate(items){
+  const idx=firstEmptyPlate();
+  if(idx<0){toastMsg('盤子滿了！');return false;}
+  state.plates[idx]=items.slice();
+  state.selected=idx;
+  return true;
+}
+function placeHeldOnPlate(i){
+  const held=state.holding;
+  if(!held)return;
+  const current=state.plates[i];
+  if(!current){
+    state.plates[i]=held.items.slice();
+    state.selected=i;
+    state.holding=null;
+    Sound.play('place');
+    toastMsg(recipeNameForPlate(state.plates[i]));
+    renderPlates();
+    return;
+  }
+  const next=current.concat(held.items);
+  if(isRecipePrefix(next)){
+    state.plates[i]=next;
+    state.selected=i;
+    state.holding=null;
+    Sound.play(matchRecipe(next,'cheese_toast')||matchRecipe(next,'egg_toast')?'dish':'place');
+    toastMsg(recipeNameForPlate(next));
+    renderPlates();
+    return;
+  }
+  // 無法組合時，不要把牛奶、咖啡等套餐單品硬塞到吐司上。
+  // 例如「吐司＋牛奶」是套餐，應該是兩個盤子：一盤吐司、一盤牛奶。
+  // 如果玩家拿著新食材點到不相容的盤子，就自動放到空盤，避免誤以為失敗或把食材吃掉。
+  if(held.source==null){
+    const empty=firstEmptyPlate();
+    if(empty>=0){
+      state.plates[empty]=held.items.slice();
+      state.selected=empty;
+      state.holding=null;
+      Sound.play('place');
+      toastMsg('套餐要分盤，已放到空盤');
+      renderPlates();
+      return;
+    }
+    Sound.play('wrong');
+    toastMsg('這個要放另一個空盤喔');
+    renderPlates();
+    return;
+  }
+  // 從盤子拿起的食材若無法組合，放回原盤，避免誤丟。
+  if(!state.plates[held.source])state.plates[held.source]=held.items.slice();
+  state.holding=null;
+  Sound.play('wrong');
+  toastMsg('這樣不能組合喔');
+  renderPlates();
 }
 function addPlate(item){
   Sound.play('place');
-  // 新邏輯：先拿起食材，再點指定盤子。
-  state.holding={items:[item], source:null};
+  // 先拿起食材，再點指定盤子。
+  state.holding={items:[item],source:null};
   state.selected=null;
   toastMsg('請點一個盤子');
   renderPlates();
 }
 function discardSelected(){
   if(state.holding){
-    if(state.holding.source!=null && !state.plates[state.holding.source]) state.plates[state.holding.source]=state.holding.items.slice();
+    const h=state.holding;
+    if(h.source!=null&&!state.plates[h.source])state.plates[h.source]=h.items.slice();
     state.holding=null;
     Sound.play('place');
     toastMsg('放回來了');
     renderPlates();
     return;
   }
-  if(state.selected==null || !state.plates[state.selected]){toastMsg('先點要丟掉的盤子');return;}
+  if(state.selected==null||!state.plates[state.selected]){toastMsg('先點要丟掉的盤子');return;}
   state.plates[state.selected]=null;
   state.selected=null;
   Sound.play('trash');
   toastMsg('盤子清空了');
   renderPlates();
 }
-function startMachine(key){let m=machines[key]; if(m.status!=='idle'){toastMsg('設備正在忙喔');Sound.play('wrong');return;} Sound.play('start'); m.status='cook';m.start=Date.now();m.readySound=false;m.burnCounted=false;renderMachines();}
+
+/* ======================= 訂單與配方 ======================= */
+function getOrderItems(order){return Array.isArray(order)?order:[order];}
+function orderLabel(order){return getOrderItems(order).map(k=>RECIPES[k].name).join('＋');}
+function baseOrderPrice(order){return getOrderItems(order).reduce((sum,k)=>sum+(RECIPES[k]?.price||0),0);}
+function comboBonusRate(order){const n=getOrderItems(order).length;return n>=3?0.20:n===2?0.10:0;}
+function orderValue(order,patienceRatio=1){
+  const base=baseOrderPrice(order);
+  const combo=Math.round(base*comboBonusRate(order));
+  const tip=patienceRatio>.65?Math.round((base+combo)*0.20):patienceRatio>.35?Math.round((base+combo)*0.10):0;
+  return {base,combo,tip,total:base+combo+tip};
+}
+function levelOrderSamples(levelIndex){
+  const lv=LEVELS[levelIndex];
+  const singles=lv.recipes.map(x=>[x]);
+  const combos=COMBO_ORDERS
+    .filter(o=>levelIndex+1>=o.level&&o.items.every(x=>lv.recipes.includes(x)))
+    .map(o=>o.items);
+  return singles.concat(combos);
+}
+function findPlateForRecipe(recipeKey,used){
+  return state.plates.findIndex((p,i)=>p&&!used.has(i)&&matchRecipe(p,recipeKey));
+}
+function findPlatesForOrder(order){
+  const used=new Set(), indices=[];
+  for(const item of getOrderItems(order)){
+    const idx=findPlateForRecipe(item,used);
+    if(idx<0)return null;
+    used.add(idx);indices.push(idx);
+  }
+  return indices;
+}
+function matchRecipe(plate,recipeKey){
+  return RECIPES[recipeKey].need.slice().sort().join(',')===plate.slice().sort().join(',');
+}
+function isRecipePrefix(list){
+  return Object.values(RECIPES).some(r=>list.length<=r.need.length&&list.every(x=>r.need.includes(x)));
+}
+function recipeNameForPlate(plate){
+  const key=Object.keys(RECIPES).find(k=>matchRecipe(plate,k));
+  return key?RECIPES[key].name:'料理中';
+}
+
+/* ======================= 設備 ======================= */
+function startMachine(key){
+  const m=machines[key];
+  if(m.status!=='idle'){toastMsg('設備正在忙喔');Sound.play('wrong');return;}
+  Sound.play('start');
+  Object.assign(m,{status:'cook',start:Date.now(),readySound:false,burnCounted:false});
+  renderMachines();
+}
 function takeMachine(key){
-  let m=machines[key];
+  const m=machines[key];
   // 烤好的東西會放到新的空盤，不會自動疊到同一盤。
-  if(!placeNewPlate([m.out])){return;}
+  if(!placeNewPlate([m.out]))return;
   m.status='idle';
   m.burnCounted=false;
   state.holding=null;
   Sound.play('take');
   toastMsg('放到新盤子了！');
-  renderMachines(); renderPlates();
+  renderMachines();renderPlates();
 }
+
+/* ======================= 主迴圈 ======================= */
 function update(){
- if(!state.running)return;
- let now=Date.now();
- Object.values(machines).forEach(m=>{
-   if(m.status==='cook'&&now-m.start>=m.dur){
-     m.status='ready';
-     if(!m.readySound){m.readySound=true; Sound.play('ready');}
-   }
-   if(m.status==='ready'&&now-m.start>=m.burn){
-     m.status='burn';
-     if(!m.burnCounted){m.burnCounted=true; recordBurn(m);}
-   }
- });
- state.customers.forEach(c=>c.pat-=0.12);
- const leaving=state.customers.filter(c=>c.pat<=0);
- if(leaving.length){
-   leaving.forEach(c=>recordOrderStats(c.order,'failed'));
-   state.combo=0;Sound.play('leave');toastMsg('下次再來～');
- }
- state.customers=state.customers.filter(c=>c.pat>0);
- let now2=Date.now(); if(now2-lastVisualUpdate>250){lastVisualUpdate=now2; renderMachines(); renderCustomers();}
+  if(!state.running)return;
+  const now=Date.now();
+  Object.values(machines).forEach(m=>{
+    if(m.status==='cook'&&now-m.start>=m.dur){
+      m.status='ready';
+      if(!m.readySound){m.readySound=true;Sound.play('ready');}
+    }
+    if(m.status==='ready'&&now-m.start>=m.burn){
+      m.status='burn';
+      if(!m.burnCounted){m.burnCounted=true;recordBurn(m);}
+    }
+  });
+  state.customers.forEach(c=>{c.pat-=TICK_MS/1000;});
+  const leaving=state.customers.filter(c=>c.pat<=0);
+  if(leaving.length){
+    leaving.forEach(c=>recordOrderStats(c.order,'failed'));
+    Sound.play('leave');
+    toastMsg('下次再來～');
+  }
+  state.customers=state.customers.filter(c=>c.pat>0);
+  refreshMachines();
+  if(now-lastVisualUpdate>250){lastVisualUpdate=now;renderCustomers();}
 }
-function maybeSpawn(){let lv=LEVELS[state.level]; if(state.customers.length>=effectiveMaxCust(state.level))return; if(Math.random()<0.62 || state.customers.length===0){
- let ck=lv.customers[Math.floor(Math.random()*lv.customers.length)], base=CUST[ck];
- let possible=possibleOrdersForLevel();
- if(base.pref.length&&Math.random()<0.55){
-   const preferred=possible.filter(order=>getOrderItems(order).some(x=>base.pref.includes(x)));
-   if(preferred.length) possible=preferred;
- }
- let order=possible[Math.floor(Math.random()*possible.length)];
- state.customers.push({id:state.nextId++,icon:base.icon,name:base.name,order,pat:base.pat,maxPat:base.pat}); renderCustomers(); }}
-function matchRecipe(plate, recipeKey){let need=RECIPES[recipeKey].need.slice().sort().join(','); let got=plate.slice().sort().join(','); return need===got;}
-function clickCustomer(id){let c=state.customers.find(x=>x.id===id); if(!c)return;
- if(state.candyMode){ if(state.candies>0){c.pat=Math.min(c.maxPat,c.pat+9);state.candies--;state.candyMode=false;Sound.play('candy');toastMsg('客人變開心了！');renderHUD();renderIngredients();renderCustomers();} return;}
- const matched=findPlatesForOrder(c.order);
- if(matched){
-   const ratio=c.pat/c.maxPat;
-   const value=orderValue(c.order, ratio);
-   matched.forEach(i=>state.plates[i]=null);
-   recordOrderStats(c.order,'sold');
-   state.customers=state.customers.filter(x=>x.id!==id);
-   state.selected=null; state.combo++;
-   state.score+=value.total;
-   Sound.play('cash');
-   moneyMsg(value.total);
-   const comboText=getOrderItems(c.order).length>1?`套餐加成 $${value.combo}，`:'';
-   const tipText=value.tip?`小費 $${value.tip}！`:'';
-   toastMsg(`${comboText}${tipText || '謝謝你！'}`);
-   renderAll();
-   return;
- }
- Sound.play('wrong');
- state.combo=0; c.pat-=2;
- const need=orderLabel(c.order);
- toastMsg(`還缺：${need}`);
- renderCustomers();
+function maybeSpawn(){
+  if(!state?.running)return;
+  const lv=LEVELS[state.level];
+  if(state.customers.length>=effectiveMaxCust(state.level))return;
+  if(state.customers.length>0&&Math.random()>=0.62)return;
+  const ck=lv.customers[Math.floor(Math.random()*lv.customers.length)], base=CUST[ck];
+  let possible=levelOrderSamples(state.level);
+  if(base.pref.length&&Math.random()<0.55){
+    const preferred=possible.filter(order=>getOrderItems(order).some(x=>base.pref.includes(x)));
+    if(preferred.length)possible=preferred;
+  }
+  const order=possible[Math.floor(Math.random()*possible.length)];
+  state.customers.push({id:state.nextId++,icon:base.icon,name:base.name,order,pat:base.pat,maxPat:base.pat});
+  renderCustomers();
+}
+function clickCustomer(id){
+  const c=state.customers.find(x=>x.id===id);
+  if(!c)return;
+  if(state.candyMode){
+    if(state.candies>0){
+      c.pat=Math.min(c.maxPat,c.pat+9);
+      state.candies--;
+      state.candyMode=false;
+      Sound.play('candy');
+      toastMsg('客人變開心了！');
+      renderHUD();renderIngredients();renderCustomers();
+    }
+    return;
+  }
+  const matched=findPlatesForOrder(c.order);
+  if(matched){
+    const value=orderValue(c.order,c.pat/c.maxPat);
+    matched.forEach(i=>{state.plates[i]=null;});
+    recordOrderStats(c.order,'sold');
+    state.customers=state.customers.filter(x=>x.id!==id);
+    state.selected=null;
+    state.score+=value.total;
+    Sound.play('cash');
+    moneyMsg(value.total);
+    const comboText=getOrderItems(c.order).length>1?`套餐加成 $${value.combo}，`:'';
+    const tipText=value.tip?`小費 $${value.tip}！`:'';
+    toastMsg(`${comboText}${tipText||'謝謝你！'}`);
+    renderAll();
+    return;
+  }
+  Sound.play('wrong');
+  c.pat-=2;
+  toastMsg(`還缺：${orderLabel(c.order)}`);
+  renderCustomers();
 }
 function endLevel(){
- if(!state.running) return;
- // 時間到時仍在等待的客人不算失敗；只有耐心歸零離開的客人才會在 update() 中記錄失敗。
- state.customers=[];
- state.running=false;clearInterval(timer);clearInterval(spawnTimer);clearInterval(loop);
- let lv=LEVELS[state.level];
- let stars=state.score>=Math.round(lv.target*1.35)?3:state.score>=Math.round(lv.target*1.15)?2:state.score>=lv.target?1:0;
- showEnd(stars);
+  if(!state.running)return;
+  // 時間到時仍在等待的客人不算失敗；只有耐心歸零離開的客人才會在 update() 中記錄失敗。
+  state.customers=[];
+  renderCustomers();
+  stopRound();
+  document.getElementById('homeToggle').hidden=true;
+  const lv=LEVELS[state.level];
+  const stars=state.score>=Math.round(lv.target*1.35)?3:state.score>=Math.round(lv.target*1.15)?2:state.score>=lv.target?1:0;
+  showEnd(stars);
+}
+
+/* ======================= 店面佈景 ======================= */
+const DECOR=[['招牌','兔兔木牌','草莓粉牌','蜂蜜黃牌'],['遮陽棚','草莓粉','薄荷綠','檸檬黃'],['盆栽','向日葵','鬱金香','薰衣草'],['吊旗','三角旗','星星','愛心'],['吊燈','蘑菇燈','花朵燈','復古燈'],['菜單','手繪黑板','原木菜單','粉彩菜單'],['餐檯','溫暖原木','草莓奶油','薄荷馬卡龍'],['風景','櫻花林','翠綠森林','彩虹山丘'],['玩偶','兔兔','小熊','招財貓'],['獎牌','黃金皇冠','五星獎牌','料理獎盃']];
+let decor=Array(10).fill(-1), storageOK=true;
+try{
+  const a=JSON.parse(localStorage.getItem(KEY_DECOR)||'null');
+  if(Array.isArray(a))decor=decor.map((_,i)=>Number.isInteger(a[i])&&a[i]>=0&&a[i]<3?a[i]:-1);
+}catch(e){storageOK=false;}
+function saveDecor(){if(!Store.set(KEY_DECOR,JSON.stringify(decor)))storageOK=false;}
+const DECOR_ACCENTS=['#e99ba8','#86c7b0','#f4ce69'];
+function decorLayer(values){
+  const classes=['sign','','plant','flags','lamp','menu','','land','mascot','award'];
+  // 由後往前：風景→吊旗→招牌→盆栽→吊燈→菜單架→玩偶→獎座（後畫的在前面）。
+  return [7,3,0,2,4,5,8,9].filter(k=>values[k]>=0).map(k=>{
+    if(k===3)return `<div class="shopProp flags">${decorFlagsWide(values[k])}</div>`;
+    const art=decorArt(k,values[k]);
+    if(k===4)return `<div class="shopProp lamp lampL">${art}</div><div class="shopProp lamp lampR">${art}</div>`;
+    return `<div class="shopProp ${classes[k]}">${art}</div>`;
+  }).join('');
+}
+function decorColors(el,values){el.style.setProperty('--awning',values[1]<0?'#e9a0a4':DECOR_ACCENTS[values[1]]);const v=values[6];['--wood1','--wood2','--wood3'].forEach((k,i)=>el.style.setProperty(k,[['#e8bd88','#d5a574','#efc995'],['#edb1b8','#d38c9a','#f5c9ce'],['#a8d6c4','#72ad9a','#c4e5d7']][Math.max(0,v)][i]));}
+function applyDecor(){document.getElementById('shopDecor').innerHTML=decorLayer(decor);decorColors(document.getElementById('game'),decor);}
+
+function showDecor(reward,done){
+  let k=reward===null?Math.max(0,decor.findIndex(v=>v>=0)):reward;
+  const draft=decor.slice();
+  if(reward!==null)draft[k]=0;
+  const div=document.createElement('div');
+  div.className='modal decorModal';
+  document.getElementById('game').appendChild(div);
+  function draw(){
+    const tabs=reward===null
+      ?`<div class="decorTabs">${DECOR.map((d,i)=>`<button data-tab="${i}" ${decor[i]<0?'disabled':''}>${decor[i]<0?'🔒 ':''}${esc(d[0])}</button>`).join('')}</div>`
+      :'';
+    const choices=draft[k]<0
+      ?'<p>通過關卡即可解鎖佈景！</p>'
+      :`<div class="decorChoices">${DECOR[k].slice(1).map((n,i)=>`<button class="decorChoice ${draft[k]===i?'active':''}" data-choice="${i}">${decorArt(k,i)}<span class="decorItemName">${esc(n)}</span><span class="decorItemStatus">${draft[k]===i?'✓ 使用中':'可選用'}</span></button>`).join('')}</div>`;
+    div.innerHTML=`<div class="card"><h1>${reward===null?'我的夢想早餐店':'恭喜解鎖！'}</h1>`
+      +`<p class="decorNote">${draft.filter(v=>v>=0).length} / 10 類佈景${storageOK?'':'（本機儲存不可用）'}</p>`
+      +`<div class="decorPreview">${decorLayer(draft)}</div>${tabs}<h3>${esc(DECOR[k][0])}</h3>${choices}`
+      +`<button class="bigBtn decorConfirm">${reward===null?'儲存並返回':'選好囉！'}</button>`
+      +(reward===null?'<button class="bigBtn decorCancel">取消</button>':'')+`</div>`;
+    decorColors(div.querySelector('.decorPreview'),draft);
+    div.querySelectorAll('[data-tab]').forEach(b=>{b.onclick=()=>{k=+b.dataset.tab;draw();};});
+    div.querySelectorAll('[data-choice]').forEach(b=>{b.onclick=()=>{draft[k]=+b.dataset.choice;Sound.play('button');draw();};});
+    div.querySelector('.decorConfirm').onclick=()=>{
+      decor=draft;saveDecor();applyDecor();Sound.play('end');div.remove();done();
+    };
+    const cancel=div.querySelector('.decorCancel');
+    if(cancel)cancel.onclick=()=>{div.remove();done();};
+  }
+  draw();
+}
+
+/* ======================= 對話框 ======================= */
+function openModal(html){
+  const div=document.createElement('div');
+  div.className='modal';
+  div.innerHTML=html;
+  document.getElementById('game').appendChild(div);
+  return div;
 }
 function showEnd(stars){
- Sound.play(stars?'end':'leave');
- let div=document.createElement('div');div.className='modal';
- let lv=LEVELS[state.level];
- let passed=state.score>=lv.target;
- let msg=stars?`今日收入 $${state.score}，目標 $${lv.target}，經營得很棒！`:`今日收入 $${state.score}，目標 $${lv.target}，再試一次一定更棒！`;
- const nextDisabled=(state.level<9 && !passed);
- const nextText=state.level<9?'下一關':'回選單';
- div.innerHTML=`<div class="card"><h1>${stars?'太棒了！':'辛苦了！'}</h1><div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3-stars)}</div><p>${msg}</p>${statsTableHtml()}<button class="bigBtn" id="retry">再玩一次</button><button class="bigBtn ${nextDisabled?'disabled':''}" id="next">${nextText}</button></div>`;
- document.getElementById('game').appendChild(div);
- document.getElementById('retry').onpointerdown=(e)=>{e.preventDefault();Sound.play('button');div.remove();initState(state.level)};
- const nextBtn=document.getElementById('next');
- if(!nextDisabled){nextBtn.onpointerdown=(e)=>{e.preventDefault();Sound.play('button');div.remove(); if(state.level<9)initState(state.level+1); else showStart();};}
-}
-function levelOrderSamples(levelIndex){
-  const lv=LEVELS[levelIndex];
-  const singles=lv.recipes.map(x=>[x]);
-  const combos=COMBO_ORDERS.filter(o=>levelIndex+1>=o.level && o.items.every(x=>lv.recipes.includes(x))).map(o=>o.items);
-  return singles.concat(combos);
+  Sound.play(stars?'end':'leave');
+  const lv=LEVELS[state.level];
+  const passed=state.score>=lv.target;
+  const rewardPending=passed&&decor[state.level]<0;
+  if(rewardPending){decor[state.level]=0;saveDecor();applyDecor();}
+  const msg=stars
+    ?`今日收入 $${state.score}，目標 $${lv.target}，經營得很棒！`
+    :`今日收入 $${state.score}，目標 $${lv.target}，再試一次一定更棒！`;
+  const isLast=state.level>=LEVELS.length-1;
+  const nextDisabled=!isLast&&!passed;
+  const div=openModal(`<div class="card"><h1>${stars?'太棒了！':'辛苦了！'}</h1><div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3-stars)}</div><p class="endMessage"></p>${statsTableHtml()}<button class="bigBtn" data-act="retry">再玩一次</button><button class="bigBtn ${nextDisabled?'disabled':''}" data-act="next" ${nextDisabled?'disabled':''}>${isLast?'回選單':'下一關'}</button></div>`);
+  div.querySelector('.endMessage').textContent=msg;
+  const afterReward=go=>{div.remove();if(rewardPending)showDecor(state.level,go);else go();};
+  div.querySelector('[data-act="retry"]').onclick=()=>{
+    Sound.play('button');
+    afterReward(()=>initState(state.level));
+  };
+  if(!nextDisabled){
+    div.querySelector('[data-act="next"]').onclick=()=>{
+      Sound.play('button');
+      afterReward(()=>{if(isLast)showStart();else initState(state.level+1);});
+    };
+  }
 }
 function orderPreviewHtml(order){
-  return `<span class="previewOrder" title="${orderLabel(order)}">${getOrderItems(order).map(k=>dishSvg(RECIPES[k].need)).join('')}</span>`;
+  return `<span class="previewOrder" title="${esc(orderLabel(order))}">${getOrderItems(order).map(k=>dishSvg(RECIPES[k].need)).join('')}</span>`;
 }
 function customerPreviewHtml(levelIndex){
-  return LEVELS[levelIndex].customers.map(k=>`<span class="previewChip">${CUST[k].icon} ${CUST[k].name}</span>`).join('');
+  return LEVELS[levelIndex].customers.map(k=>`<span class="previewChip">${animalArt(CUST[k].icon)} ${esc(CUST[k].name)}</span>`).join('');
 }
 function levelPreviewHtml(levelIndex){
   const lv=LEVELS[levelIndex];
   const orders=levelOrderSamples(levelIndex);
   const combos=orders.filter(o=>getOrderItems(o).length>1);
-  const machines=[];
-  if(lv.recipes.includes('toast')) machines.push('烤吐司機');
-  if(lv.recipes.includes('egg_toast')) machines.push('平底鍋');
-  if(lv.recipes.includes('pancake')) machines.push('鬆餅機');
+  const machineNames=[];
+  if(lv.recipes.includes('toast'))machineNames.push('烤吐司機');
+  if(lv.recipes.includes('egg_toast'))machineNames.push('平底鍋');
+  if(lv.recipes.includes('pancake'))machineNames.push('鬆餅機');
   return `<h1>第 ${levelIndex+1} 關內容</h1>
-    <p>${lv.intro}</p>
+    <p>${esc(lv.intro)}</p>
     <div class="previewGrid">
       <div class="previewBox"><b>基本資料</b><br>⏰ 時長：${lv.time} 秒<br>💰 目標收入：$${lv.target}<br>👥 同時客人上限：${effectiveMaxCust(levelIndex)}${isMobileGameLayout()&&lv.maxCust>4?'（手機版）':''}<br>🍬 糖果：${lv.candies||0} 顆</div>
-      <div class="previewBox"><b>設備</b><br>${machines.join('、') || '無'}<br><br><b>客人</b><div class="previewList">${customerPreviewHtml(levelIndex)}</div></div>
+      <div class="previewBox"><b>設備</b><br>${machineNames.join('、')||'無'}<br><br><b>客人</b><div class="previewList">${customerPreviewHtml(levelIndex)}</div></div>
     </div>
     <div class="previewBox"><b>可能出現的餐點／套餐</b><div class="previewList">${orders.map(orderPreviewHtml).join('')}</div></div>
-    ${combos.length?`<div class="previewBox"><b>套餐提醒</b><div class="previewList">${combos.map(o=>`<span class="previewChip">${orderLabel(o)}（$${orderValue(o,1).base}+套餐加成）</span>`).join('')}</div></div>`:''}
-    <div class="previewActions"><button class="bigBtn" id="confirmStart">開始</button><button class="bigBtn cancelBtn" id="cancelPreview">取消</button></div>`;
+    ${combos.length?`<div class="previewBox"><b>套餐提醒</b><div class="previewList">${combos.map(o=>`<span class="previewChip">${esc(orderLabel(o))}（$${orderValue(o,1).base}+套餐加成）</span>`).join('')}</div></div>`:''}
+    <div class="previewActions"><button class="bigBtn" data-act="start">開始</button><button class="bigBtn cancelBtn" data-act="cancel">取消</button></div>`;
 }
-function showLevelPreview(levelIndex, menuDiv){
+function showLevelPreview(levelIndex,menuDiv){
+  if(!unlocked(levelIndex))return;
   Sound.play('button');
-  let div=document.createElement('div');
-  div.className='modal';
-  div.innerHTML=`<div class="card">${levelPreviewHtml(levelIndex)}</div>`;
-  document.getElementById('game').appendChild(div);
-  document.getElementById('confirmStart').onpointerdown=(e)=>{e.preventDefault();Sound.play('button');div.remove();menuDiv.remove();initState(levelIndex);};
-  document.getElementById('cancelPreview').onpointerdown=(e)=>{e.preventDefault();Sound.play('button');div.remove();};
+  const div=openModal(`<div class="card">${levelPreviewHtml(levelIndex)}</div>`);
+  div.querySelector('[data-act="start"]').onclick=()=>{
+    Sound.play('button');div.remove();menuDiv.remove();initState(levelIndex);
+  };
+  div.querySelector('[data-act="cancel"]').onclick=()=>{Sound.play('button');div.remove();};
 }
 function showStart(){
- clearInterval(timer);clearInterval(spawnTimer);clearInterval(loop);
- let div=document.createElement('div');div.className='modal';
- div.innerHTML=`<div class="card"><h1>🐰 兔兔開心早午餐</h1><p>幫兔兔做早餐，賺取今日收入！<br>點選關卡後會先看到關卡資訊，按「開始」才正式進入遊戲。</p><div class="recipe"><b>小提醒：</b><br>套餐不要疊在同一盤，例如吐司＋牛奶，要做成一盤吐司和一盤牛奶，再點客人送出。<br>越複雜的餐點收入越高；套餐會有額外加成。</div><div class="levelGrid">${LEVELS.map((lv,i)=>`<button class="levelBtn" data-lv="${i}">第 ${i+1} 關<small>${lv.time} 秒／$${lv.target}</small></button>`).join('')}</div><p class="hint">適合滑鼠、手機與平板觸控。完成訂單時會有清脆的收銀機聲。</p></div>`;
- document.getElementById('game').appendChild(div);
- div.querySelectorAll('.levelBtn').forEach(b=>b.onpointerdown=(e)=>{e.preventDefault();let lv=+b.dataset.lv;showLevelPreview(lv,div);});
+  stopRound();
+  document.getElementById('homeToggle').hidden=true;
+  const levelButtons=LEVELS.map((lv,i)=>{
+    const done=decor[i]>=0, open=unlocked(i);
+    return `<button class="levelBtn ${done?'done':''}" data-lv="${i}" ${open?'':'disabled'}>${done?'✓ ':open?'':'🔒 '}第 ${i+1} 關<small>${lv.time} 秒／$${lv.target}</small><span class="levelStatus">${done?'已通關':open?'可挑戰':'尚未解鎖'}</span></button>`;
+  }).join('');
+  const div=openModal(`<div class="card"><h1>🐰 兔兔開心早午餐</h1><p>幫兔兔做早餐，賺取今日收入！<br>點選關卡後會先看到關卡資訊，按「開始」才正式進入遊戲。</p><div class="recipe"><b>小提醒：</b><br>套餐不要疊在同一盤，例如吐司＋牛奶，要做成一盤吐司和一盤牛奶，再點客人送出。<br>越複雜的餐點收入越高；套餐會有額外加成。</div><div class="levelGrid">${levelButtons}</div><button class="bigBtn" data-act="shop">我的小店 ${decor.filter(v=>v>=0).length}/10</button><button class="bigBtn resetProgress" data-act="reset">重置進度</button><p class="hint">適合滑鼠、鍵盤、手機與平板觸控。完成訂單時會有清脆的收銀機聲。</p></div>`);
+  div.querySelector('[data-act="reset"]').onclick=()=>resetProgress(div);
+  div.querySelector('[data-act="shop"]').onclick=()=>{div.remove();showDecor(null,showStart);};
+  div.querySelectorAll('.levelBtn').forEach(b=>{b.onclick=()=>showLevelPreview(+b.dataset.lv,div);});
 }
+function confirmDialog(title,message,yesLabel,onYes,onNo=()=>{}){
+  const d=openModal(`<div class="card"><h1></h1><p></p><button class="bigBtn confirmNo">取消</button><button class="bigBtn resetProgress confirmYes"></button></div>`);
+  // 文字一律用 textContent 放入，避免日後傳入使用者輸入時形成 XSS。
+  d.querySelector('h1').textContent=title;
+  d.querySelector('p').textContent=message;
+  d.querySelector('.confirmYes').textContent=yesLabel;
+  d.querySelector('.confirmNo').onclick=()=>{d.remove();onNo();};
+  d.querySelector('.confirmYes').onclick=()=>{d.remove();onYes();};
+}
+function resetProgress(menu){
+  confirmDialog('重置進度？','將清除全部通關紀錄與已收藏的佈景。','繼續',()=>
+    confirmDialog('最後確認','此操作無法復原，確定從第 1 關重新開始？','確定重置',()=>{
+      decor=Array(10).fill(-1);saveDecor();applyDecor();
+      menu.remove();showStart();
+      if(!storageOK)toastMsg('本機儲存不可用，重置可能無法永久保存');
+    }));
+}
+document.getElementById('homeToggle').onclick=()=>{
+  if(!state?.running)return;
+  const round=state, pausedAt=Date.now();
+  round.running=false;
+  confirmDialog('回到主畫面？','本局進度不會保留，已通關紀錄及佈景不受影響。','確定離開',
+    ()=>{
+      stopRound();state=null;
+      ['customerRow','plates','ingredients','machines'].forEach(id=>document.getElementById(id).replaceChildren());
+      document.querySelectorAll('.toast,.moneyPop').forEach(el=>el.remove());
+      showStart();
+    },
+    ()=>{
+      if(state!==round)return;
+      // 暫停期間不計時：把設備的開始時間往後推。
+      Object.values(machines).forEach(m=>{if(m.status!=='idle')m.start+=Date.now()-pausedAt;});
+      round.running=true;
+    });
+};
+
+installArtDefs();
+document.querySelector('.bunnyLogo').innerHTML=animalArt('🐰',1,true);
+applyDecor();
 showStart();
 </script>
 </body>
