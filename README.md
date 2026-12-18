@@ -16,6 +16,6 @@
 | [GunBound](https://tcchiang.github.io/just-for-fun/GunBound.html) | 坦克對戰 | 🖥️ |
 | [MineSweeper](https://tcchiang.github.io/just-for-fun/MineSweeper.html) | 踩地雷| 🖥️📱 |
 | [RopeShooter](https://tcchiang.github.io/just-for-fun/RopeShooter.html) | 瘋狂射繩 | 🖥️📱 |
-| [RSLG](https://tcchiang.github.io/just-for-fun/RSLG.html) | 策略戰棋 | 🖥️ |
+| [RSLG](https://tcchiang.github.io/just-for-fun/RSLG.html) | 王國守護策略戰棋 | 🖥️ |
 | [Tetris](https://tcchiang.github.io/just-for-fun/Tetris.html) | 俄羅斯方塊 | 🖥️📱 |
 | [WordGarden](https://tcchiang.github.io/just-for-fun/WordGarden.html) | 拼字花園 | 🖥️📱 |
